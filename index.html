@@ -366,7 +366,7 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
 const APP_URL = window.location.origin + window.location.pathname;
-const VERSION = "V8.10";
+const VERSION = "V8.11";
 
 // Mode aperçu (test) : ?preview=itfr (italien), ?preview=frit (français), ?preview=pick (écran de choix)
 // En aperçu, AUCUNE sauvegarde n'est faite : les données du compte ne sont jamais modifiées.
@@ -1750,7 +1750,8 @@ function renderHome(){
 }
 
 // ===== Contact : prépare un mail dans l'appli de messagerie de l'utilisateur =====
-var CONTACT=["matthieu.opitz","gmail.com"].join("@");
+// Adresse codée : elle n'est lisible qu'une fois la fenêtre « Contact » ouverte, pas dans le code de la page.
+function contactAddress(){ return atob("bWF0dGhpZXUub3BpdHpAaG90bWFpbC5mcg=="); }
 var contactDraft={ kind:"bug", text:"" };   // gardé si la fenêtre est fermée avant l'envoi
 function openContact(){
   document.getElementById("modal-container").innerHTML=
@@ -1759,7 +1760,7 @@ function openContact(){
     "<div class='ct-kind'><button id='ct-bug' onclick=\"setContactKind('bug')\">Un probl\u00e8me</button><button id='ct-idea' onclick=\"setContactKind('idea')\">Une id\u00e9e</button></div>"+
     "<textarea class='ct-text' id='ct-text' aria-label='Ton message'></textarea>"+
     "<button class='btn-save' style='width:100%;margin-top:12px' onclick='sendContact()'>\u00c9crire le mail</button>"+
-    "<p class='ct-help' id='ct-help'>Ton appli de messagerie s\u2019ouvre avec le message pr\u00eat \u00e0 envoyer. Si rien ne s\u2019ouvre, \u00e9cris \u00e0 "+CONTACT+".</p></div></div>";
+    "<p class='ct-help' id='ct-help'>Ton appli de messagerie s\u2019ouvre avec le message pr\u00eat \u00e0 envoyer. Si rien ne s\u2019ouvre, \u00e9cris \u00e0 "+contactAddress()+".</p></div></div>";
   var tx=document.getElementById("ct-text"); tx.value=contactDraft.text;
   tx.addEventListener("input",function(){ contactDraft.text=tx.value; });
   setContactKind(contactDraft.kind);
@@ -1777,7 +1778,7 @@ function sendContact(){
 }
 function contactLink(msg,bug){
   var body=msg+"\n\n--\nFlashcards "+VERSION+(bug?"\n"+navigator.userAgent:"");
-  return "mailto:"+CONTACT+"?subject="+encodeURIComponent("Flashcards : "+(bug?"un probl\u00e8me":"une id\u00e9e"))+"&body="+encodeURIComponent(body);
+  return "mailto:"+contactAddress()+"?subject="+encodeURIComponent("Flashcards : "+(bug?"un probl\u00e8me":"une id\u00e9e"))+"&body="+encodeURIComponent(body);
 }
 function goActivity(a){
   activity=a;

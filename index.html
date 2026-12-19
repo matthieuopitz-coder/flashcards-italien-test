@@ -220,7 +220,7 @@
   #root .homebtn { display:block; margin:0 auto 12px; padding:7px 14px; border-radius:18px; border:1.5px solid rgba(255,255,255,.5); background:rgba(255,255,255,.14); color:#fff; font-size:13px; font-weight:600; cursor:pointer; }
   #root:has(.hub) { padding-bottom:0; }
   .hub { display:flex; flex-direction:column; min-height:calc(100vh - 1.5rem - 30px); min-height:calc(100dvh - 1.5rem - 30px); }
-  .hub h2 { margin:6px 0 0; font-size:clamp(23px,7.2vw,29px); font-weight:600; white-space:nowrap; }
+  .hub h2 { margin:26px 0 0; font-size:clamp(23px,7.2vw,29px); font-weight:600; white-space:nowrap; }
   .hub h2 .testbadge { margin-left:2px; }
   .hub-cards { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin:auto 0; padding:24px 4px; }
   .hub-card { aspect-ratio:3/4.5; padding:7px; border:2.5px solid var(--trait); border-radius:22px; background:#fff; cursor:pointer; box-shadow:0 10px 22px rgba(0,0,0,.28); transition:transform .18s ease; -webkit-tap-highlight-color:transparent; font-family:inherit; }
@@ -250,6 +250,13 @@
   .ct-help { margin:12px 0 0; font-size:13px; line-height:1.45; color:#6b7786; overflow-wrap:anywhere; }
   .net-note { position:fixed; left:50%; bottom:30px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 24px); z-index:50; padding:7px 14px; border-radius:14px; background:rgba(23,48,77,.92); color:#fff; font-size:12px; line-height:1.35; text-align:center; pointer-events:none; }
   body:has(.hub) .net-note { bottom:84px; }
+
+  .mute-btn { position:absolute; z-index:40; top:calc(8px + env(safe-area-inset-top,0px)); right:8px; width:36px; height:36px; padding:7px; border:none; border-radius:50%; background:rgba(255,255,255,.16); color:#fff; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .mute-btn svg { display:block; width:22px; height:22px; }
+  .mute-btn[aria-pressed=true] { background:rgba(0,0,0,.22); color:rgba(255,255,255,.85); }
+  .mute-btn:focus-visible { outline:2px solid #fff; }
+  @media (max-width:375px) { body:has(.mute-btn) #root > h2 { font-size:20px; padding-right:26px; } }
+  @media (max-width:340px) { body:has(.mute-btn) #root > h2 { font-size:18px; padding-right:34px; } }
 
   /* ===== Exercices ===== */
   #exroot { width:100%; margin-top:-.6rem; }
@@ -294,6 +301,7 @@
   #exroot .blank-input { font:inherit; font-size:18px; line-height:26px; height:30px; text-align:center; font-weight:700; color:var(--ink); border:none; border-bottom:2.5px solid #b3bfca; border-radius:0; background:transparent; width:132px; padding:0 4px; outline:none; }
   #exroot .blank-input:focus { border-bottom-color:var(--primary); background:var(--soft); }
   #exroot #kbkeep { position:absolute; left:50%; top:60px; width:2px; height:20px; padding:0; border:none; opacity:0; font-size:16px; pointer-events:none; }
+  #exroot .ex-say { font-size:22px; padding:0 8px; line-height:30px; vertical-align:baseline; }
   #exroot .w-ok { font-weight:700; color:var(--ok-txt,var(--success)); }
   #exroot del { font-weight:600; text-decoration-thickness:2px; }
   #exroot del.w-ko { color:var(--ko-txt,var(--danger)); }
@@ -376,7 +384,7 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
 const APP_URL = window.location.origin + window.location.pathname;
-const VERSION = "V8.14";
+const VERSION = "V8.15";
 
 // Mode aperçu (test) : ?preview=itfr (italien), ?preview=frit (français), ?preview=pick (écran de choix)
 // En aperçu, AUCUNE sauvegarde n'est faite : les données du compte ne sont jamais modifiées.
@@ -507,7 +515,7 @@ var UI = {
     login_google_err:function(m){ return "Erreur de connexion Google : " + m; }, login_google_retry:"réessaie.",
     login_link_expired:"Erreur de connexion : le lien est peut-être expiré. Réessaie.",
     confirm_email_prompt:"Confirme ton adresse email pour terminer la connexion :",
-    load_error:"Impossible de charger tes cartes. Elles sont toujours enregistrées dans ton compte : vérifie ta connexion internet, puis réessaie.", retry:"Réessayer",
+    load_error:"Impossible de charger tes cartes. Elles sont toujours enregistrées dans ton compte : vérifie ta connexion internet, puis réessaie.", retry:"Réessayer", mute:"Couper le son",
     net_note:"Pas de connexion à ton compte : tes réponses sont gardées sur cet appareil.",
     footer_by:"Application développée par Matthieu Opitz",
     pick_sub:"Choisis la langue · Scegli la lingua"
@@ -572,7 +580,7 @@ var UI = {
     login_google_err:function(m){ return "Errore di accesso Google: " + m; }, login_google_retry:"riprova.",
     login_link_expired:"Errore di accesso: il link potrebbe essere scaduto. Riprova.",
     confirm_email_prompt:"Conferma il tuo indirizzo email per completare l'accesso:",
-    load_error:"Impossibile caricare le tue carte. Sono sempre salvate nel tuo account: controlla la connessione a internet e riprova.", retry:"Riprova",
+    load_error:"Impossibile caricare le tue carte. Sono sempre salvate nel tuo account: controlla la connessione a internet e riprova.", retry:"Riprova", mute:"Disattiva l'audio",
     net_note:"Nessuna connessione al tuo account: le tue risposte restano su questo dispositivo.",
     footer_by:"App sviluppata da Matthieu Opitz",
     pick_sub:"Scegli la lingua · Choisis la langue"
@@ -735,7 +743,7 @@ async function resync() {
   resyncing = false;
   if (!cloudReady) return;
   updateNetNote();
-  if (res && res.needsPicker) { appReady = false; navSync(); renderPicker(); return; }
+  if (res && res.needsPicker) { appReady = false; navSync(); updateMute(); renderPicker(); return; }
   if (window.EX && activity === "exercises") window.EX.reloadMissed();
   if (JSON.stringify([cards, MODE]) !== before) {
     uiLang = MODE.known; applyTheme(); buildDeck();
@@ -967,7 +975,7 @@ new MutationObserver(navSync).observe(document.getElementById("modal-container")
 
 // ===== Rendu principal =====
 function render() {
-  navSync();
+  navSync(); updateMute();
   if (activity === "home") { renderHome(); return; }
   if (activity === "exercises") { if (window.EX) window.EX.open(); return; }
   var savedScroll = {};
@@ -1197,9 +1205,58 @@ function startBtnPress() {
 function cancelBtnPress() {
   if (btnPressTimer !== "long") clearTimeout(btnPressTimer);
 }
-// Vibration : courte si c'est juste, longue si c'est faux (sans effet sur iPhone et ordinateur)
-function buzz(good) { try { if (navigator.vibrate) navigator.vibrate(good ? 45 : 320); } catch (e) {} }
+// ===== Retour tactile et sonore =====
+// Vibration : courte si c'est juste ; un peu plus longue si c'est faux, hachée en petites impulsions car
+// un site ne peut pas régler l'intensité du moteur (c'est ce qui l'adoucit). Sans effet sur iPhone et ordinateur.
+function buzz(good) { try { if (navigator.vibrate) navigator.vibrate(good ? 45 : [22, 14, 22, 14, 22, 14, 22]); } catch (e) {} }
 window.buzz = buzz;
+
+// Son joué quand la réponse est juste. Fabriqué par le navigateur : aucun fichier à charger.
+var audioCtx = null;
+function note(ctx, out, at, freq, dur, type, vol) {
+  var o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, at);
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  o.connect(g); g.connect(out); o.start(at); o.stop(at + dur + 0.02);
+}
+function goodSound(ctx, out, at) {
+  note(ctx, out, at, 784, 0.16, "triangle", 0.28);
+  note(ctx, out, at + 0.09, 1175, 0.32, "triangle", 0.28);
+}
+function playGood() {
+  if (isMuted()) return;
+  try {
+    var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    if (!audioCtx) audioCtx = new AC();
+    var go = function() { goodSound(audioCtx, audioCtx.destination, audioCtx.currentTime + 0.01); };
+    if (audioCtx.state === "running") go(); else audioCtx.resume().then(go);
+  } catch (e) {}
+}
+window.playGood = playGood;
+
+// Bouton « muet », en haut à droite : coupe le son des bonnes réponses sur cet appareil.
+// Les haut-parleurs sur lesquels on appuie exprès continuent de parler.
+function isMuted() { try { return localStorage.getItem("fc_mute") === "1"; } catch (e) { return false; } }
+function updateMute() {
+  var b = document.getElementById("mute-btn");
+  if (!appReady) { if (b) b.remove(); return; }
+  if (!b) {
+    b = document.createElement("button"); b.id = "mute-btn"; b.className = "mute-btn";
+    b.addEventListener("mousedown", function(e){ e.preventDefault(); });   // ne ferme pas le clavier des exercices
+    b.addEventListener("click", function(){
+      try { localStorage.setItem("fc_mute", isMuted() ? "0" : "1"); } catch (e) {}
+      updateMute(); playGood();                                          // en réactivant, on entend le son
+    });
+    document.body.appendChild(b);
+  }
+  var off = isMuted();
+  b.setAttribute("aria-pressed", off);
+  b.setAttribute("aria-label", t("mute"));
+  b.innerHTML = "<svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' aria-hidden='true'><path d='M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z' fill='currentColor'/>" +
+    (off ? "<path d='M16 9.5l5 5M21 9.5l-5 5'/>" : "<path d='M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11'/>") + "</svg>";
+}
 function flashBtn(id, correct) {
   if (btnPressTimer === "long") { btnPressTimer = null; return; }
   clearTimeout(btnPressTimer);
@@ -1208,7 +1265,7 @@ function flashBtn(id, correct) {
   var cardInner = document.querySelector(".card-inner");
   var col = correct ? THEME.success : THEME.danger;
   var rgb = correct ? THEME.successRgb : THEME.dangerRgb;
-  buzz(correct);
+  buzz(correct); if (correct) playGood();
   if (btn) btn.classList.add("flash");
   if (cardInner) {
     // Surbrillance : dégradé coloré vers l'intérieur de la carte (lisible sur fond coloré)
@@ -2226,6 +2283,7 @@ function holdKeyboard(){ var k=$("kbkeep"); k.value=""; focusOn(k); }
 
 /* ---------- Questions ---------- */
 function newQuestion(keep){
+  hush();
   if(revision){
     var ids=missedIn(activeTenses());   // les ratés des sujets cochés, quel que soit le jour où ils ont été ratés
     if(ids.length===0){ renderEmptyRevision(); return; }
@@ -2278,6 +2336,7 @@ function finish(values,keep){
     var pair="<del class='w-"+d.res+"'>"+escx(typed)+"</del> "+fix;
     return (typed.length+cur.blanks[k].answer.length<=24)?"<span class='nw'>"+pair+"</span>":pair;   // le bon mot reste à côté du faux
   });
+  addSpeaker(details.map(function(d,k){ return d.res==="ok"?values[k].trim():(d.fix||cur.blanks[k].answer); }));
   var crossForms=[],usedGp=null;
   details.forEach(function(d,k){ if(d.res==="ok"&&d.cross){ crossForms.push(cur.blanks[k].answer); usedGp=cur.blanks[k].crossGp; } });
   var note="<span class='note'>"+cur.note+"</span>";
@@ -2289,12 +2348,26 @@ function finish(values,keep){
   setCard(worst==="ok"?"good":(worst==="near"?"near":"bad"));
   if(window.exTally) window.exTally(worst);
   if(window.buzz) window.buzz(worst!=="ko");
+  if(worst==="ok"&&window.playGood) window.playGood();
   if(worst==="ko"){ streak=0; missed.add(cur.id); saveMissed(); }
   else { good++; streak++; if(revision){ missed.delete(cur.id); saveMissed(); } }
   updateLabel(); showRappel();
   $("dontknow").style.display="none"; $("mainbtn").textContent="Suivant";
   updateScore();
 }
+/* Haut-parleur : lit la phrase juste, sans le sujet entre parenthèses ni les infinitifs. */
+function spokenSentence(forms){
+  return (cur.head+(cur.drop?"":" "+cur.who)+" "+cur.tail).replace(/\{(\d+)\}/g,function(_,k){ return forms[+k]; });
+}
+function addSpeaker(forms){
+  if(!("speechSynthesis" in window)) return;
+  var text=spokenSentence(forms), b=document.createElement("button");
+  b.className="btn-audio-sm ex-say"; b.textContent="🔊"; b.setAttribute("aria-label","Écouter la phrase");
+  b.addEventListener("mousedown",function(e){ e.preventDefault(); });
+  b.addEventListener("click",function(){ speak(cleanForSpeech(text)); });
+  $("sentence").appendChild(document.createTextNode(" ")); $("sentence").appendChild(b);
+}
+function hush(){ try{ if("speechSynthesis" in window) window.speechSynthesis.cancel(); }catch(e){} }
 function typedValues(){ var v=[]; Array.prototype.forEach.call(document.querySelectorAll("#sentence .blank-input"),function(inp){ v[+inp.getAttribute("data-k")]=inp.value; }); return v; }
 function onEnter(e){ if(e.key==="Enter"){ e.preventDefault(); if(!e.repeat) onMain(true); } }
 function onMain(viaEnter){
@@ -2379,7 +2452,7 @@ function exOpen(){
   $("root").innerHTML=EX_HTML; menuOpen=false;
   kbResume=false; revision=false;
   missed=loadMissed(); restoreChoice();
-  $("ex-home").addEventListener("click",function(){ if(window.goHome) window.goHome(); });
+  $("ex-home").addEventListener("click",function(){ hush(); if(window.goHome) window.goHome(); });
   // Garder le champ actif quand on touche un bouton : sinon le clavier se ferme avant même le clic.
   ["mainbtn","dontknow"].forEach(function(id){ $(id).addEventListener("mousedown",function(e){ e.preventDefault(); }); });
   $("mainbtn").addEventListener("click",function(){ onMain(false); });

@@ -218,13 +218,19 @@
   /* ===== Accueil (V8.10) : deux cartes, dans le style du logo ===== */
   :root { --ink:#17304d; --warn:#c77f14; --trait:#2b2b2b; }
   #root .homebtn { display:block; margin:0 auto 12px; padding:7px 14px; border-radius:18px; border:1.5px solid rgba(255,255,255,.5); background:rgba(255,255,255,.14); color:#fff; font-size:13px; font-weight:600; cursor:pointer; }
-  .hub { display:flex; flex-direction:column; min-height:calc(100vh - 6.5rem); min-height:calc(100dvh - 6.5rem); }
-  .hub h2 { margin-bottom:0; }
+  #root:has(.hub) { padding-bottom:0; }
+  .hub { display:flex; flex-direction:column; min-height:calc(100vh - 1.5rem - 30px); min-height:calc(100dvh - 1.5rem - 30px); }
+  .hub h2 { margin:6px 0 0; font-size:clamp(23px,7.2vw,29px); font-weight:600; white-space:nowrap; }
+  .hub h2 .testbadge { margin-left:2px; }
   .hub-cards { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin:auto 0; padding:24px 4px; }
   .hub-card { aspect-ratio:3/4.5; padding:7px; border:2.5px solid var(--trait); border-radius:22px; background:#fff; cursor:pointer; box-shadow:0 10px 22px rgba(0,0,0,.28); transition:transform .18s ease; -webkit-tap-highlight-color:transparent; font-family:inherit; }
   .hub-card.hc-flash { transform:rotate(-3deg); }
   .hub-card.hc-exo { transform:rotate(3deg) translateY(10px); }
   .hub-card:active { transform:rotate(0) scale(.97); }
+  .choosing .hub-card { opacity:.45; pointer-events:none; transition:transform .16s ease, opacity .16s ease, box-shadow .16s ease, background .16s ease; }
+  .choosing .hub-card.picked { opacity:1; transform:rotate(0) scale(1.05); box-shadow:0 0 0 4px #fff, 0 0 38px 12px rgba(255,255,255,.6); }
+  .choosing .hc-flash.picked { background:#3fc07c; }
+  .choosing .hc-exo.picked { background:#5aa2ee; }
   .hub-card:focus-visible, .hub-contact:focus-visible { outline:3px solid #fff; outline-offset:4px; }
   .hc-face { display:flex; flex-direction:column; align-items:center; justify-content:space-between; width:100%; height:100%; padding:14px 6px 14px; border-radius:14px; color:#fff; }
   .hc-flash .hc-face { background:#0b7f43; }
@@ -234,9 +240,9 @@
   .hc-art img { transform:scale(1.16) translate(-1%,2%); }
   .hc-name { font-size:20px; font-weight:700; line-height:1.2; }
   .hc-count { margin-top:4px; font-size:13px; color:rgba(255,255,255,.88); }
-  .hub-contact { display:flex; align-items:center; gap:8px; align-self:center; margin-bottom:10px; padding:10px 18px; border-radius:22px; border:1.5px solid rgba(255,255,255,.55); background:rgba(255,255,255,.12); color:#fff; font:600 14px/1 system-ui,sans-serif; cursor:pointer; }
+  .hub-contact { display:flex; align-items:center; gap:8px; align-self:center; margin-bottom:8px; padding:10px 18px; border-radius:22px; border:1.5px solid rgba(255,255,255,.55); background:rgba(255,255,255,.12); color:#fff; font:600 14px/1 system-ui,sans-serif; cursor:pointer; }
   .hub-contact svg { width:18px; height:18px; }
-  @media (prefers-reduced-motion: reduce) { .hub-card { transition:none; } }
+  @media (prefers-reduced-motion: reduce) { .hub-card, .choosing .hub-card { transition:none; } }
   .ct-kind { display:flex; gap:8px; margin:14px 0 12px; }
   .ct-kind button { flex:1; padding:10px 0; border-radius:10px; border:1.5px solid #cfd8e0; background:#fff; color:#55616f; font-size:15px; font-weight:600; cursor:pointer; }
   .ct-kind button[aria-pressed=true] { border-color:var(--primary); background:var(--soft); color:var(--ink); }
@@ -244,6 +250,7 @@
   .ct-text:focus { border-color:var(--primary); background:#fff; }
   .ct-help { margin:12px 0 0; font-size:13px; line-height:1.45; color:#6b7786; overflow-wrap:anywhere; }
   .net-note { position:fixed; left:50%; bottom:30px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 24px); z-index:50; padding:7px 14px; border-radius:14px; background:rgba(23,48,77,.92); color:#fff; font-size:12px; line-height:1.35; text-align:center; pointer-events:none; }
+  body:has(.hub) .net-note { bottom:84px; }
 
   /* ===== Exercices ===== */
   #exroot { width:100%; margin-top:-.6rem; }
@@ -259,15 +266,16 @@
   #exroot .topic-btn #topic-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #exroot .topic-btn .chev { transition:transform .18s; color:#6b7786; }
   #exroot .topic-btn[aria-expanded=true] .chev { transform:rotate(180deg); }
-  #exroot .revbtn { padding:10px 14px; border-radius:12px; cursor:pointer; font-size:14px; font-weight:600; white-space:nowrap; background:rgba(255,255,255,.16); color:#fff; border:1.5px solid rgba(255,255,255,.5); }
-  #exroot .revbtn.ex-on { background:#f3ecdd; color:#7a5c1a; border-color:#f3ecdd; }
   #exroot .topic-veil { position:fixed; inset:0; z-index:20; background:rgba(0,0,0,.28); }
   #exroot .topic-menu { position:absolute; z-index:21; top:calc(100% + 6px); left:0; right:0; max-height:calc(100vh - 130px); overflow-y:auto; padding:8px 16px 16px; border-radius:16px; background:#fff; box-shadow:0 16px 40px rgba(0,0,0,.3); }
-  #exroot .topic { display:flex; align-items:center; gap:12px; padding:10px 0; font-size:16px; color:var(--ink); cursor:pointer; }
+  #exroot .topic { display:flex; align-items:center; gap:12px; padding:9px 0; font-size:16px; color:var(--ink); cursor:pointer; }
+  @media (max-height:660px) { #exroot .topic { padding:6px 0; } }
   #exroot .topic.all { font-weight:700; border-bottom:1px solid #e3e8ec; }
   #exroot .topic input { width:21px; height:21px; flex-shrink:0; accent-color:var(--primary); }
   #exroot .topic-group { margin:10px 0 2px; font-size:13px; color:#6b7786; }
-  #exroot #topic-ok { margin-top:10px; width:100%; }
+  #exroot .topic.rev { margin-top:8px; padding-top:13px; border-top:1px solid #e3e8ec; font-weight:600; }
+  #exroot .topic.rev.off { color:#7c8794; font-weight:500; cursor:default; }
+  #exroot #topic-ok { position:sticky; bottom:0; margin-top:8px; width:100%; }
   #exroot #topic-ok:disabled { opacity:.45; }
 
   #exroot .ex-card { position:relative; background:#fff; border:2.5px solid #d9dfe6; border-radius:16px; padding:13px 16px 14px; box-shadow:0 12px 34px rgba(0,0,0,.16); transition:border-color .2s, box-shadow .2s; }
@@ -366,7 +374,7 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
 const APP_URL = window.location.origin + window.location.pathname;
-const VERSION = "V8.11";
+const VERSION = "V8.12";
 
 // Mode aperçu (test) : ?preview=itfr (italien), ?preview=frit (français), ?preview=pick (écran de choix)
 // En aperçu, AUCUNE sauvegarde n'est faite : les données du compte ne sont jamais modifiées.
@@ -1714,17 +1722,16 @@ function renderLoadingState() {
 }
 
 // ===== Exercices · intégration =====
-function defaultEx(){ return { missed:[], selMode:"all", selSet:{}, daily:{ date:todayKey(), right:0, wrong:0 } }; }
+function defaultEx(){ return { missed:[], daily:{ date:todayKey(), right:0, wrong:0 } }; }
 function normalizeEx(e){
   if(!e||typeof e!=="object") return defaultEx();
   var dy=(e.daily&&e.daily.date===todayKey())?{date:todayKey(),right:+e.daily.right||0,wrong:+e.daily.wrong||0}:{date:todayKey(),right:0,wrong:0};
-  return { missed:Array.isArray(e.missed)?e.missed.slice():[], selMode:(e.selMode==="custom")?"custom":"all", selSet:(e.selSet&&typeof e.selSet==="object")?e.selSet:{}, daily:dy };
+  return { missed:Array.isArray(e.missed)?e.missed.slice():[], daily:dy };
 }
 var exProgress = defaultEx();
 window.exProgress = exProgress;
 function exCloudSave(){ if(PREVIEW) return; save(); }
 window.exSaveMissed = function(arr){ exProgress.missed = arr; exCloudSave(); };
-window.exSetSel = function(m,s){ exProgress.selMode = m; exProgress.selSet = s; exCloudSave(); };
 window.exTally = function(worst){ if(!exProgress.daily||exProgress.daily.date!==todayKey()) exProgress.daily={date:todayKey(),right:0,wrong:0}; if(worst==="ko") exProgress.daily.wrong++; else exProgress.daily.right++; exCloudSave(); };
 
 var EXO_ART = "<svg viewBox='0 0 120 120' aria-hidden='true'>"
@@ -1743,11 +1750,20 @@ function renderHome(){
   var exToday=(d.right||0)+(d.wrong||0);
   var cardsToday=dailyStats.studyRight+dailyStats.studyWrong+dailyStats.reviewRight+dailyStats.reviewWrong;
   var h="<div class='hub'><h2>"+appTitle()+"</h2><div class='hub-cards'>";
-  h+="<button class='hub-card hc-flash' onclick=\"goActivity('cards')\"><span class='hc-face'><span class='hc-art'><img src='layer_fr.png' alt=''><img src='layer_it.png' alt=''><img src='layer_ar.png' alt=''></span><span class='hc-name'>Flashcards</span><span class='hc-count'>"+cardsToday+" aujourd\u2019hui</span></span></button>";
-  h+="<button class='hub-card hc-exo' onclick=\"goActivity('exercises')\"><span class='hc-face'><span class='hc-art'>"+EXO_ART+"</span><span class='hc-name'>Exercices</span><span class='hc-count'>"+exToday+" aujourd\u2019hui</span></span></button>";
+  h+="<button class='hub-card hc-flash' onclick=\"pickMode(this,'cards')\"><span class='hc-face'><span class='hc-art'><img src='layer_fr.png' alt=''><img src='layer_it.png' alt=''><img src='layer_ar.png' alt=''></span><span class='hc-name'>Flashcards</span><span class='hc-count'>"+cardsToday+" aujourd\u2019hui</span></span></button>";
+  h+="<button class='hub-card hc-exo' onclick=\"pickMode(this,'exercises')\"><span class='hc-face'><span class='hc-art'>"+EXO_ART+"</span><span class='hc-name'>Exercices</span><span class='hc-count'>"+exToday+" aujourd\u2019hui</span></span></button>";
   h+="</div><button class='hub-contact' onclick='openContact()'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='5' width='18' height='14' rx='2.5'/><path d='M3.8 7l8.2 6 8.2-6'/></svg>Contact</button></div>";
   root.innerHTML=h; setFooter();
 }
+
+// La carte choisie s'allume un court instant avant d'ouvrir le mode (même durée que « Je savais » / « À revoir »)
+function pickMode(btn,a){
+  var box=btn.parentNode;
+  if(box.classList.contains("choosing")) return;
+  box.classList.add("choosing"); btn.classList.add("picked");
+  setTimeout(function(){ if(activity==="home") goActivity(a); },350);
+}
+window.pickMode=pickMode;
 
 // ===== Contact : prépare un mail dans l'appli de messagerie de l'utilisateur =====
 // Adresse codée : elle n'est lisible qu'une fois la fenêtre « Contact » ouverte, pas dans le code de la page.
@@ -2163,13 +2179,14 @@ function loadMissed(){ return new Set(((window.exProgress&&window.exProgress.mis
 function saveMissed(){ if(window.exSaveMissed) window.exSaveMissed(Array.from(missed)); }
 function selArray(){ return IT_ORDER.filter(function(k){ return !!selSet[k]; }); }
 function activeTenses(){ var a=(selMode==="all")?IT_ORDER:selArray(); return a.length?a:IT_ORDER; }
+function missedIn(gps){ return Array.from(missed).filter(function(id){ return gps.indexOf(id.split("|")[1])>=0; }); }
 function pushRecent(id){ recent.push(id); if(recent.length>60) recent.shift(); }
 
 /* ---------- Clavier du téléphone ----------
    Il se ferme dès que le champ actif disparaît. On passe donc le relais à un champ invisible (#kbkeep)
    pendant la correction, puis au premier trou de la phrase suivante : le clavier ne bouge plus.
    Si l'utilisateur a fermé le clavier lui-même, on ne le rouvre pas. */
-var TOUCH=!!(window.matchMedia&&window.matchMedia("(pointer: coarse)").matches), kbMax=0, kbW=0;
+var TOUCH=!!(window.matchMedia&&window.matchMedia("(pointer: coarse)").matches), kbMax=0, kbW=0, kbResume=false;
 function viewH(){ var v=window.visualViewport; return v?v.height*(v.scale||1):window.innerHeight; }
 function kbWatch(){ if(window.innerWidth!==kbW){ kbW=window.innerWidth; kbMax=0; } kbMax=Math.max(kbMax,viewH()); }
 function keepKeyboard(viaEnter){
@@ -2183,7 +2200,7 @@ function holdKeyboard(){ var k=$("kbkeep"); k.value=""; focusOn(k); }
 /* ---------- Questions ---------- */
 function newQuestion(keep){
   if(revision){
-    var ids=Array.from(missed);
+    var ids=missedIn(activeTenses());   // les ratés des sujets cochés, quel que soit le jour où ils ont été ratés
     if(ids.length===0){ renderEmptyRevision(); return; }
     var it=null,guard=0; do{ it=rebuildById(ids[rand(ids)]); guard++; }while(ids.length>1&&it.id===lastId&&guard<20);
     cur=it;
@@ -2206,7 +2223,7 @@ function render(keep){
     return "<input class='blank-input' data-k='"+k+"' type='text' aria-label='"+cur.blanks[k].inf+"' enterkeyhint='go' autocomplete='off' autocapitalize='none' autocorrect='off' spellcheck='false' />"; });
   setFeedback(""); setCard("");
   $("mainbtn").textContent="Vérifier"; $("dontknow").style.display="";
-  $("rappel-body").innerHTML=rappelBody(cur); $("rappel").open=false;
+  hideRappel();
   var inps=document.querySelectorAll("#sentence .blank-input");
   Array.prototype.forEach.call(inps,function(inp){ inp.addEventListener("keydown",onEnter); });
   if(keep) focusOn(inps[0]);
@@ -2214,11 +2231,13 @@ function render(keep){
 }
 function renderEmptyRevision(){
   emptyRev=true; cur=null; answered=false;
-  $("sentence").innerHTML="<div class='empty'>Aucune phrase ratée pour l'instant.<br>Celles que tu manques arriveront ici.</div>";
+  $("sentence").innerHTML="<div class='empty'>"+(missed.size?"Plus aucune phrase ratée dans les sujets choisis.<br>Il t'en reste "+missed.size+" dans les autres.":"Plus aucune phrase ratée.<br>Celles que tu manques arriveront ici.")+"</div>";
   setFeedback(""); setCard("");
   $("mainbtn").textContent="Revenir aux exercices"; $("dontknow").style.display="none";
-  $("rappel-body").innerHTML=""; $("rappel").open=false;
+  hideRappel();
 }
+function hideRappel(){ var r=$("rappel"); r.hidden=true; r.open=false; }
+function showRappel(){ $("rappel-body").innerHTML=rappelBody(cur); $("rappel").hidden=false; }
 function finish(values,keep){
   answered=true; total++;
   var details=cur.blanks.map(function(bl,k){ return judgeDetail(values[k],bl); });
@@ -2244,7 +2263,7 @@ function finish(values,keep){
   if(window.exTally) window.exTally(worst);
   if(worst==="ko"){ streak=0; missed.add(cur.id); saveMissed(); }
   else { good++; streak++; if(revision){ missed.delete(cur.id); saveMissed(); } }
-  updateRevChip();
+  updateLabel(); showRappel();
   $("dontknow").style.display="none"; $("mainbtn").textContent="Suivant";
   updateScore();
 }
@@ -2252,7 +2271,7 @@ function typedValues(){ var v=[]; Array.prototype.forEach.call(document.querySel
 function onEnter(e){ if(e.key==="Enter"){ e.preventDefault(); if(!e.repeat) onMain(true); } }
 function onMain(viaEnter){
   viaEnter=(viaEnter===true);
-  var keep=keepKeyboard(viaEnter);
+  var keep=keepKeyboard(viaEnter)||kbResume; kbResume=false;
   if(emptyRev){ setRevision(false); return; }
   if(answered){ newQuestion(keep); return; }
   var v=typedValues();
@@ -2261,64 +2280,68 @@ function onMain(viaEnter){
 }
 function onDontKnow(){ if(!answered&&!emptyRev) finish(typedValues(),keepKeyboard(false)); }
 function updateScore(){ $("sc-good").textContent=good; $("sc-total").textContent=total; $("sc-streak").textContent="série : "+streak+(streak>=3?" 🔥":""); }
-function updateRevChip(){ var b=$("revbtn"); if(!b) return; b.textContent=(revision?"✕ ":"")+"Ratés ("+missed.size+")"; b.classList.toggle("ex-on",revision); b.setAttribute("aria-pressed",revision); }
-function setRevision(on){ revision=on; updateRevChip(); newQuestion(); }
+function setRevision(on){ revision=on; updateLabel(); newQuestion(); }
 
 /* ---------- Menu déroulant des sujets ---------- */
 function topicLabel(){
-  if(selMode==="all") return "Sujets : tous";
-  var a=selArray(); return a.length<=2?a.map(function(k){ return IT_LABEL[k]; }).join(", "):a.length+" temps choisis";
+  var a=selArray(), what=(selMode==="all")?"tous":(a.length<=2?a.map(function(k){ return IT_LABEL[k]; }).join(", "):a.length+" sujets choisis");
+  if(revision) return "Ratés ("+missedIn(activeTenses()).length+") : "+what;
+  return (selMode==="all")?"Sujets : tous":what;
 }
+function updateLabel(){ var l=$("topic-label"); if(l) l.textContent=topicLabel(); }
 function menuBoxes(){ return Array.prototype.slice.call(document.querySelectorAll("#topic-menu input[data-gp]")); }
-function syncAllBox(){
-  var b=menuBoxes(), n=b.filter(function(x){ return x.checked; }).length, all=$("topic-all");
-  all.checked=(n===b.length); all.indeterminate=(n>0&&n<b.length);
+function checkedTenses(){ return menuBoxes().filter(function(b){ return b.checked; }).map(function(b){ return b.getAttribute("data-gp"); }); }
+var wantRev=false;   // ce que l'utilisateur a coché, même si les sujets du moment n'ont aucun raté
+function syncMenu(){
+  var n=checkedTenses().length, all=$("topic-all"), rev=$("topic-rev"), k=missedIn(checkedTenses()).length;
+  all.checked=(n===IT_ORDER.length); all.indeterminate=(n>0&&n<IT_ORDER.length);
+  rev.disabled=(k===0); rev.checked=wantRev&&k>0;
+  rev.parentNode.classList.toggle("off",k===0);
+  $("topic-rev-n").textContent="Réviser les ratés ("+k+")";
   $("topic-ok").disabled=(n===0);
 }
 function buildMenu(){
   $("topic-list").innerHTML=IT_ORDER.map(function(c){ return "<label class='topic'><input type='checkbox' data-gp='"+c+"' />"+IT_LABEL[c]+"</label>"; }).join("");
-  menuBoxes().forEach(function(b){ b.addEventListener("change",syncAllBox); });
-  $("topic-all").addEventListener("change",function(){ var on=this.checked; menuBoxes().forEach(function(b){ b.checked=on; }); syncAllBox(); });
+  menuBoxes().forEach(function(b){ b.addEventListener("change",syncMenu); });
+  $("topic-all").addEventListener("change",function(){ var on=this.checked; menuBoxes().forEach(function(b){ b.checked=on; }); syncMenu(); });
+  $("topic-rev").addEventListener("change",function(){ wantRev=this.checked; });
   $("topic-btn").addEventListener("click",function(){ if(menuOpen) closeMenu(); else openMenu(); });
   $("topic-ok").addEventListener("click",closeMenu);
   $("topic-veil").addEventListener("click",closeMenu);
-  $("topic-label").textContent=topicLabel();
 }
 function showMenu(on){
   menuOpen=on; $("topic-menu").hidden=!on; $("topic-veil").hidden=!on; $("topic-btn").setAttribute("aria-expanded",on);
   if(window.navSync) window.navSync();
 }
-function openMenu(){ menuBoxes().forEach(function(b){ var c=b.getAttribute("data-gp"); b.checked=(selMode==="all")||!!selSet[c]; }); syncAllBox(); showMenu(true); }
+function openMenu(){ wantRev=revision; menuBoxes().forEach(function(b){ var c=b.getAttribute("data-gp"); b.checked=(selMode==="all")||!!selSet[c]; }); syncMenu(); showMenu(true); }
+function selKey(){ return (revision?"R:":"")+(selMode==="all"?"all":selArray().join()); }
 function closeMenu(){
   if(!menuOpen) return;
-  var before=(selMode==="all")?"all":selArray().join(), picked=menuBoxes().filter(function(b){ return b.checked; }).map(function(b){ return b.getAttribute("data-gp"); });
-  showMenu(false);
+  var before=selKey(), wasRev=revision, picked=checkedTenses();
   if(picked.length===0||picked.length===IT_ORDER.length){ selMode="all"; selSet={}; }
   else { selMode="custom"; selSet={}; picked.forEach(function(k){ selSet[k]=true; }); }
-  $("topic-label").textContent=topicLabel();
-  if(((selMode==="all")?"all":selArray().join())===before) return;
-  if(window.exSetSel) window.exSetSel(selMode,selSet);
-  var leave=revision; revision=false; updateRevChip();
-  if(leave||answered||emptyRev||!cur||activeTenses().indexOf(cur.gp)<0) newQuestion();
+  revision=wantRev&&missedIn(activeTenses()).length>0;
+  showMenu(false); updateLabel();
+  if(selKey()===before) return;
+  if(revision||wasRev||answered||emptyRev||!cur||activeTenses().indexOf(cur.gp)<0) newQuestion();
 }
 
 /* ---------- Écran ---------- */
 var EX_HTML = "<div id='exroot'>"
  +"<div class='ex-head'><button id='ex-home' class='homebtn'>← Accueil</button><h2 class='ex-title'>Exercices</h2><span></span></div>"
  +"<div class='ex-bar'><button class='topic-btn' id='topic-btn' aria-haspopup='true' aria-expanded='false'><span id='topic-label'></span><span class='chev'>▾</span></button>"
- +"<button class='revbtn' id='revbtn'></button>"
  +"<div class='topic-veil' id='topic-veil' hidden></div>"
- +"<div class='topic-menu' id='topic-menu' hidden><label class='topic all'><input type='checkbox' id='topic-all' />Tous</label><div class='topic-group'>Temps</div><div id='topic-list'></div><button class='btn btn-primary' id='topic-ok'>Valider</button></div></div>"
+ +"<div class='topic-menu' id='topic-menu' hidden><label class='topic all'><input type='checkbox' id='topic-all' />Tous</label><div class='topic-group'>Temps</div><div id='topic-list'></div><label class='topic rev'><input type='checkbox' id='topic-rev' /><span id='topic-rev-n'></span></label><button class='btn btn-primary' id='topic-ok'>Valider</button></div></div>"
  +"<div class='ex-card' id='card'><div class='scoreline'><span>Score : <b id='sc-good'>0</b> / <b id='sc-total'>0</b></span><span id='sc-streak'>série : 0</span></div>"
  +"<div class='sentence' id='sentence'></div>"
  +"<input id='kbkeep' type='text' tabindex='-1' aria-hidden='true' enterkeyhint='go' autocomplete='off' autocapitalize='none' autocorrect='off' spellcheck='false' />"
  +"<div class='ex-btns'><button class='btn btn-secondary' id='dontknow'>Je ne sais pas</button><button class='btn btn-primary' id='mainbtn'>Vérifier</button></div>"
  +"<div class='feedback' id='feedback' aria-live='polite'></div></div>"
- +"<details class='rappel' id='rappel'><summary class='ex-sum'><span>Rappel : la conjugaison</span><span class='chev'>▸</span></summary><div class='ex-rbody' id='rappel-body'></div></details></div>";
+ +"<details class='rappel' id='rappel' hidden><summary class='ex-sum' id='rappel-sum'><span>Rappel</span><span class='chev'>▸</span></summary><div class='ex-rbody' id='rappel-body'></div></details></div>";
 function exOpen(){
   document.body.className="";
   $("root").innerHTML=EX_HTML; menuOpen=false;
-  if(window.exProgress){ selMode=(window.exProgress.selMode==="custom")?"custom":"all"; selSet=Object.assign({},window.exProgress.selSet||{}); if(!selArray().length) selMode="all"; }
+  selMode="all"; selSet={}; revision=false; kbResume=false;   // « Tous » à chaque ouverture du mode
   missed=loadMissed();
   $("ex-home").addEventListener("click",function(){ if(window.goHome) window.goHome(); });
   // Garder le champ actif quand on touche un bouton : sinon le clavier se ferme avant même le clic.
@@ -2327,12 +2350,14 @@ function exOpen(){
   $("dontknow").addEventListener("click",onDontKnow);
   $("kbkeep").addEventListener("keydown",onEnter);
   $("kbkeep").addEventListener("input",function(){ this.value=""; });
-  $("revbtn").addEventListener("click",function(){ setRevision(!revision); });
+  // Ouvrir le rappel ferme le clavier pour laisser la place de lire ; « Suivant » le rouvre.
+  $("rappel-sum").addEventListener("mousedown",function(){ if(TOUCH&&keepKeyboard(false)) kbResume=true; });
+  $("rappel-sum").addEventListener("click",function(){ if(TOUCH) $("kbkeep").blur(); });
   kbMax=0; kbWatch();
-  buildMenu(); updateRevChip(); newQuestion(!TOUCH);
+  buildMenu(); updateLabel(); newQuestion(!TOUCH);
   if(typeof setFooter==="function") setFooter();
 }
-window.EX = { open:exOpen, menuOpen:function(){ return menuOpen; }, closeMenu:closeMenu, reloadMissed:function(){ missed=loadMissed(); updateRevChip(); } };
+window.EX = { open:exOpen, menuOpen:function(){ return menuOpen; }, closeMenu:closeMenu, reloadMissed:function(){ missed=loadMissed(); updateLabel(); } };
 
 })();
 

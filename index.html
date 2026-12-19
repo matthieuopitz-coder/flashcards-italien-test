@@ -1297,7 +1297,7 @@ function checkGmailHint() {
   var hint = document.getElementById("gmail-hint");
   if (!emailEl || !hint) return;
   var v = emailEl.value.trim().toLowerCase();
-  var isGoogle = /@(gmail\.com|googlemail\.com)$/.test(v);
+  var isGoogle = /@(gmail\.com|googlemail\.com)$/.test(v) && v.split("@")[0].indexOf("+") === -1;
   hint.style.display = isGoogle ? "block" : "none";
 }
 
@@ -1422,7 +1422,7 @@ async function sendLoginLink() {
   var msg = document.getElementById("login-msg");
   var email = emailEl.value.trim();
   if (!email || email.indexOf("@") === -1) { msg.className = "login-msg err"; msg.textContent = t("login_email_invalid"); return; }
-  if (/@(gmail\.com|googlemail\.com)$/i.test(email)) {
+  if (/@(gmail\.com|googlemail\.com)$/i.test(email) && email.split("@")[0].indexOf("+") === -1) {
     msg.className = "login-msg";
     msg.style.color = "#9a7524";
     msg.innerHTML = t("login_gmail_redirect");

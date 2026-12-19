@@ -227,10 +227,9 @@
   .hub-card.hc-flash { transform:rotate(-3deg); }
   .hub-card.hc-exo { transform:rotate(3deg) translateY(10px); }
   .hub-card:active { transform:rotate(0) scale(.97); }
-  .choosing .hub-card { opacity:.45; pointer-events:none; transition:transform .16s ease, opacity .16s ease, box-shadow .16s ease, background .16s ease; }
-  .choosing .hub-card.picked { opacity:1; transform:rotate(0) scale(1.05); box-shadow:0 0 0 4px #fff, 0 0 38px 12px rgba(255,255,255,.6); }
-  .choosing .hc-flash.picked { background:#3fc07c; }
-  .choosing .hc-exo.picked { background:#5aa2ee; }
+  .choosing .hub-card, .choosing + .hub-contact { pointer-events:none; }
+  .zoom { position:fixed; z-index:60; margin:0; transform-style:preserve-3d; pointer-events:none; }
+  .zoom .hub-card { display:block; width:100%; height:100%; aspect-ratio:auto; transform:none !important; transition:none; box-shadow:0 10px 22px rgba(0,0,0,.28); }
   .hub-card:focus-visible, .hub-contact:focus-visible { outline:3px solid #fff; outline-offset:4px; }
   .hc-face { display:flex; flex-direction:column; align-items:center; justify-content:space-between; width:100%; height:100%; padding:14px 6px 14px; border-radius:14px; color:#fff; }
   .hc-flash .hc-face { background:#0b7f43; }
@@ -242,7 +241,7 @@
   .hc-count { margin-top:4px; font-size:13px; color:rgba(255,255,255,.88); }
   .hub-contact { display:flex; align-items:center; gap:8px; align-self:center; margin-bottom:8px; padding:10px 18px; border-radius:22px; border:1.5px solid rgba(255,255,255,.55); background:rgba(255,255,255,.12); color:#fff; font:600 14px/1 system-ui,sans-serif; cursor:pointer; }
   .hub-contact svg { width:18px; height:18px; }
-  @media (prefers-reduced-motion: reduce) { .hub-card, .choosing .hub-card { transition:none; } }
+  @media (prefers-reduced-motion: reduce) { .hub-card { transition:none; } }
   .ct-kind { display:flex; gap:8px; margin:14px 0 12px; }
   .ct-kind button { flex:1; padding:10px 0; border-radius:10px; border:1.5px solid #cfd8e0; background:#fff; color:#55616f; font-size:15px; font-weight:600; cursor:pointer; }
   .ct-kind button[aria-pressed=true] { border-color:var(--primary); background:var(--soft); color:var(--ink); }
@@ -258,9 +257,9 @@
   body:has(#exroot) #root { width:100%; flex:1 0 auto; padding-bottom:1.2rem; }
   body:has(#exroot) .footer { position:static; }
   #exroot [hidden] { display:none !important; }
-  #exroot .ex-head { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; margin-bottom:12px; }
-  #exroot .ex-head .homebtn { justify-self:start; margin:0; }
-  #exroot .ex-title { margin:0; font-size:20px; }
+  #exroot .ex-title { margin:0 0 8px; font-size:22px; line-height:1.2; }
+  #exroot .homebtn { margin-bottom:10px; }
+  @media (max-height:700px) { #exroot { margin-top:-1.1rem; } #exroot .ex-title { margin-bottom:5px; font-size:20px; } #exroot .homebtn { margin-bottom:8px; padding:5px 14px; } #exroot .ex-bar { margin-bottom:8px; } #exroot .ex-card { padding-top:9px; } #exroot .scoreline { margin-bottom:3px; } }
   #exroot .ex-bar { position:relative; display:flex; gap:8px; margin-bottom:12px; }
   #exroot .topic-btn { flex:1; min-width:0; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; border-radius:12px; border:none; background:rgba(255,255,255,.96); color:var(--ink); font-size:14.5px; font-weight:600; cursor:pointer; }
   #exroot .topic-btn #topic-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -278,13 +277,16 @@
   #exroot #topic-ok { position:sticky; bottom:0; margin-top:8px; width:100%; }
   #exroot #topic-ok:disabled { opacity:.45; }
 
-  #exroot .ex-card { position:relative; background:#fff; border:2.5px solid #d9dfe6; border-radius:16px; padding:13px 16px 14px; box-shadow:0 12px 34px rgba(0,0,0,.16); transition:border-color .2s, box-shadow .2s; }
-  #exroot .ex-card.good { border-color:var(--success); box-shadow:inset 0 0 22px 2px rgba(0,146,70,.30); }
-  #exroot .ex-card.near { border-color:#E08A1E; box-shadow:inset 0 0 22px 2px rgba(224,138,30,.32); }
-  #exroot .ex-card.bad { border-color:var(--danger); box-shadow:inset 0 0 22px 2px rgba(206,43,55,.28); }
+  #exroot .ex-card { position:relative; background:#fff; border:2.5px solid #d9dfe6; border-radius:16px; padding:13px 16px 14px; box-shadow:0 12px 34px rgba(0,0,0,.16); transition:border-color .2s, box-shadow .2s, background-color .2s; }
+  #exroot .ex-card.good { border-color:var(--success); background:#dff2e7; box-shadow:inset 0 0 26px 3px rgba(0,146,70,.45); }
+  #exroot .ex-card.near { border-color:#E08A1E; background:#fdeeda; box-shadow:inset 0 0 26px 3px rgba(224,138,30,.5); }
+  #exroot .ex-card.bad { border-color:var(--danger); background:#fbe2e4; box-shadow:inset 0 0 26px 3px rgba(206,43,55,.42); }
+  #exroot .ex-card.good, #exroot .ex-card.near, #exroot .ex-card.bad { --ok-txt:#00703a; --ko-txt:#b81f2b; --near-txt:#9a5a06; }
+  #exroot .ex-card.good .scoreline, #exroot .ex-card.near .scoreline, #exroot .ex-card.bad .scoreline, #exroot .ex-card .note { color:#4d5966 !important; }
+  #exroot .ex-card.good .inf, #exroot .ex-card.near .inf, #exroot .ex-card.bad .inf { color:#5c6875; }
   #exroot .scoreline { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; color:#6b7786; margin-bottom:8px; }
   #exroot .scoreline b { color:var(--ink); font-weight:700; }
-  #exroot .sentence { display:flow-root; min-height:108px; margin:0 0 12px; font-size:19px; line-height:36px; text-align:center; color:var(--ink); text-wrap:balance; }
+  #exroot .sentence { display:flow-root; min-height:108px; margin:0 0 12px; font-size:19px; line-height:36px; text-align:left; color:var(--ink); }
   #exroot .sentence .inf { color:#7c8794; font-style:italic; font-size:15px; }
   #exroot .sentence .nw { white-space:nowrap; }
   #exroot .sentence .subj { color:#55616f; }
@@ -292,10 +294,10 @@
   #exroot .blank-input { font:inherit; font-size:18px; line-height:26px; height:30px; text-align:center; font-weight:700; color:var(--ink); border:none; border-bottom:2.5px solid #b3bfca; border-radius:0; background:transparent; width:132px; padding:0 4px; outline:none; }
   #exroot .blank-input:focus { border-bottom-color:var(--primary); background:var(--soft); }
   #exroot #kbkeep { position:absolute; left:50%; top:60px; width:2px; height:20px; padding:0; border:none; opacity:0; font-size:16px; pointer-events:none; }
-  #exroot .w-ok { font-weight:700; color:var(--success); }
+  #exroot .w-ok { font-weight:700; color:var(--ok-txt,var(--success)); }
   #exroot del { font-weight:600; text-decoration-thickness:2px; }
-  #exroot del.w-ko { color:var(--danger); }
-  #exroot del.w-near { color:var(--warn); }
+  #exroot del.w-ko { color:var(--ko-txt,var(--danger)); }
+  #exroot del.w-near { color:var(--near-txt,var(--warn)); }
   #exroot .ex-btns { display:flex; gap:10px; }
   #exroot .btn { flex:1; border:none; cursor:pointer; font-size:16px; font-weight:600; border-radius:12px; padding:13px 0; }
   #exroot .btn-primary { background:var(--primary); color:#fff; }
@@ -303,8 +305,8 @@
   #exroot .btn:active { transform:translateY(1px); }
   #exroot .feedback:empty { display:none; }
   #exroot .feedback { margin-top:12px; font-size:14.5px; line-height:1.5; color:var(--ink); }
-  #exroot .feedback .f-ok { color:var(--success); }
-  #exroot .feedback .f-near { color:var(--warn); }
+  #exroot .feedback .f-ok { color:var(--ok-txt,var(--success)); }
+  #exroot .feedback .f-near { color:var(--near-txt,var(--warn)); }
   #exroot .feedback .note { display:block; font-size:13px; color:#6b7786; }
   #exroot .feedback .xnote { display:block; margin:2px 0 4px; font-size:13.5px; }
 
@@ -374,7 +376,7 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
 const APP_URL = window.location.origin + window.location.pathname;
-const VERSION = "V8.12";
+const VERSION = "V8.14";
 
 // Mode aperçu (test) : ?preview=itfr (italien), ?preview=frit (français), ?preview=pick (écran de choix)
 // En aperçu, AUCUNE sauvegarde n'est faite : les données du compte ne sont jamais modifiées.
@@ -1195,6 +1197,9 @@ function startBtnPress() {
 function cancelBtnPress() {
   if (btnPressTimer !== "long") clearTimeout(btnPressTimer);
 }
+// Vibration : courte si c'est juste, longue si c'est faux (sans effet sur iPhone et ordinateur)
+function buzz(good) { try { if (navigator.vibrate) navigator.vibrate(good ? 45 : 320); } catch (e) {} }
+window.buzz = buzz;
 function flashBtn(id, correct) {
   if (btnPressTimer === "long") { btnPressTimer = null; return; }
   clearTimeout(btnPressTimer);
@@ -1203,6 +1208,7 @@ function flashBtn(id, correct) {
   var cardInner = document.querySelector(".card-inner");
   var col = correct ? THEME.success : THEME.danger;
   var rgb = correct ? THEME.successRgb : THEME.dangerRgb;
+  buzz(correct);
   if (btn) btn.classList.add("flash");
   if (cardInner) {
     // Surbrillance : dégradé coloré vers l'intérieur de la carte (lisible sur fond coloré)
@@ -1211,6 +1217,7 @@ function flashBtn(id, correct) {
       faces[i].style.borderColor = col;
       faces[i].style.borderWidth = "3px";
       faces[i].style.boxShadow = "inset 0 0 26px 3px rgba(" + rgb + ",0.55)";
+      faces[i].style.backgroundImage = "linear-gradient(rgba(" + rgb + ",.15),rgba(" + rgb + ",.15))";
     }
   }
   setTimeout(function() { answer(correct); }, 350);
@@ -1722,16 +1729,17 @@ function renderLoadingState() {
 }
 
 // ===== Exercices · intégration =====
-function defaultEx(){ return { missed:[], daily:{ date:todayKey(), right:0, wrong:0 } }; }
+function defaultEx(){ return { missed:[], selMode:"all", selSet:{}, selRev:false, daily:{ date:todayKey(), right:0, wrong:0 } }; }
 function normalizeEx(e){
   if(!e||typeof e!=="object") return defaultEx();
   var dy=(e.daily&&e.daily.date===todayKey())?{date:todayKey(),right:+e.daily.right||0,wrong:+e.daily.wrong||0}:{date:todayKey(),right:0,wrong:0};
-  return { missed:Array.isArray(e.missed)?e.missed.slice():[], daily:dy };
+  return { missed:Array.isArray(e.missed)?e.missed.slice():[], selMode:(e.selMode==="custom")?"custom":"all", selSet:(e.selSet&&typeof e.selSet==="object")?e.selSet:{}, selRev:e.selRev===true, daily:dy };
 }
 var exProgress = defaultEx();
 window.exProgress = exProgress;
 function exCloudSave(){ if(PREVIEW) return; save(); }
 window.exSaveMissed = function(arr){ exProgress.missed = arr; exCloudSave(); };
+window.exSetSel = function(m,s,rev){ exProgress.selMode = m; exProgress.selSet = Object.assign({},s); exProgress.selRev = rev; exCloudSave(); };
 window.exTally = function(worst){ if(!exProgress.daily||exProgress.daily.date!==todayKey()) exProgress.daily={date:todayKey(),right:0,wrong:0}; if(worst==="ko") exProgress.daily.wrong++; else exProgress.daily.right++; exCloudSave(); };
 
 var EXO_ART = "<svg viewBox='0 0 120 120' aria-hidden='true'>"
@@ -1756,12 +1764,31 @@ function renderHome(){
   root.innerHTML=h; setFooter();
 }
 
-// La carte choisie s'allume un court instant avant d'ouvrir le mode (même durée que « Je savais » / « À revoir »)
+// La carte choisie grossit en faisant un tour complet jusqu'à remplir l'écran, puis le mode s'ouvre dessous.
+var ZOOM_MS=650;
 function pickMode(btn,a){
   var box=btn.parentNode;
   if(box.classList.contains("choosing")) return;
-  box.classList.add("choosing"); btn.classList.add("picked");
-  setTimeout(function(){ if(activity==="home") goActivity(a); },350);
+  box.classList.add("choosing");
+  var go=function(){ if(activity==="home") goActivity(a); };
+  if(!btn.animate||(window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches)){ setTimeout(go,150); return; }
+  var r=btn.getBoundingClientRect(), w=btn.offsetWidth, hh=btn.offsetHeight, cx=r.left+r.width/2, cy=r.top+r.height/2;
+  var tilt=btn.classList.contains("hc-exo")?3:-3, W=window.innerWidth, H=window.innerHeight;
+  var big=Math.max(W/(w-19),H/(hh-19))*1.16;      // le cadre blanc et les coins arrondis doivent sortir de l'écran
+  var z=document.createElement("div"); z.className="zoom";
+  z.style.cssText="left:"+(cx-w/2)+"px;top:"+(cy-hh/2)+"px;width:"+w+"px;height:"+hh+"px";
+  var c=btn.cloneNode(true); c.removeAttribute("onclick"); c.tabIndex=-1; z.appendChild(c); document.body.appendChild(z);
+  btn.style.visibility="hidden";
+  var turn=360*(tilt>0?1:-1)*-1;                  // chaque carte tourne vers le centre de l'écran
+  z.animate([{ transform:"translate(0,0) rotate("+tilt+"deg) scale(1)" },
+             { transform:"translate("+(W/2-cx)+"px,"+(H/2-cy)+"px) rotate("+turn+"deg) scale("+big+")" }],
+            { duration:ZOOM_MS, easing:"cubic-bezier(.5,.05,.35,1)", fill:"forwards" });
+  c.querySelectorAll(".hc-art,.hc-name,.hc-count").forEach(function(e){ e.animate([{opacity:1},{opacity:1,offset:.55},{opacity:0}],{duration:ZOOM_MS,fill:"forwards"}); });
+  setTimeout(function(){
+    go();
+    z.animate([{opacity:1},{opacity:0}],{duration:220,fill:"forwards"});
+    setTimeout(function(){ z.remove(); },240);
+  },ZOOM_MS);
 }
 window.pickMode=pickMode;
 
@@ -2261,6 +2288,7 @@ function finish(values,keep){
   else setFeedback(note);
   setCard(worst==="ok"?"good":(worst==="near"?"near":"bad"));
   if(window.exTally) window.exTally(worst);
+  if(window.buzz) window.buzz(worst!=="ko");
   if(worst==="ko"){ streak=0; missed.add(cur.id); saveMissed(); }
   else { good++; streak++; if(revision){ missed.delete(cur.id); saveMissed(); } }
   updateLabel(); showRappel();
@@ -2280,7 +2308,7 @@ function onMain(viaEnter){
 }
 function onDontKnow(){ if(!answered&&!emptyRev) finish(typedValues(),keepKeyboard(false)); }
 function updateScore(){ $("sc-good").textContent=good; $("sc-total").textContent=total; $("sc-streak").textContent="série : "+streak+(streak>=3?" 🔥":""); }
-function setRevision(on){ revision=on; updateLabel(); newQuestion(); }
+function setRevision(on){ revision=on; saveChoice(); updateLabel(); newQuestion(); }
 
 /* ---------- Menu déroulant des sujets ---------- */
 function topicLabel(){
@@ -2323,12 +2351,13 @@ function closeMenu(){
   revision=wantRev&&missedIn(activeTenses()).length>0;
   showMenu(false); updateLabel();
   if(selKey()===before) return;
+  saveChoice();
   if(revision||wasRev||answered||emptyRev||!cur||activeTenses().indexOf(cur.gp)<0) newQuestion();
 }
 
 /* ---------- Écran ---------- */
 var EX_HTML = "<div id='exroot'>"
- +"<div class='ex-head'><button id='ex-home' class='homebtn'>← Accueil</button><h2 class='ex-title'>Exercices</h2><span></span></div>"
+ +"<h2 class='ex-title'>Exercices</h2><button id='ex-home' class='homebtn'>← Accueil</button>"
  +"<div class='ex-bar'><button class='topic-btn' id='topic-btn' aria-haspopup='true' aria-expanded='false'><span id='topic-label'></span><span class='chev'>▾</span></button>"
  +"<div class='topic-veil' id='topic-veil' hidden></div>"
  +"<div class='topic-menu' id='topic-menu' hidden><label class='topic all'><input type='checkbox' id='topic-all' />Tous</label><div class='topic-group'>Temps</div><div id='topic-list'></div><label class='topic rev'><input type='checkbox' id='topic-rev' /><span id='topic-rev-n'></span></label><button class='btn btn-primary' id='topic-ok'>Valider</button></div></div>"
@@ -2338,11 +2367,18 @@ var EX_HTML = "<div id='exroot'>"
  +"<div class='ex-btns'><button class='btn btn-secondary' id='dontknow'>Je ne sais pas</button><button class='btn btn-primary' id='mainbtn'>Vérifier</button></div>"
  +"<div class='feedback' id='feedback' aria-live='polite'></div></div>"
  +"<details class='rappel' id='rappel' hidden><summary class='ex-sum' id='rappel-sum'><span>Rappel</span><span class='chev'>▸</span></summary><div class='ex-rbody' id='rappel-body'></div></details></div>";
+/* Reprend le dernier choix de la liste ; « Tous » la première fois. */
+function restoreChoice(){
+  var e=window.exProgress||{}, saved=e.selSet||{}; selMode="all"; selSet={};
+  if(e.selMode==="custom"){ IT_ORDER.forEach(function(k){ if(saved[k]) selSet[k]=true; }); if(selArray().length) selMode="custom"; }
+  revision=e.selRev===true&&missedIn(activeTenses()).length>0;
+}
+function saveChoice(){ if(window.exSetSel) window.exSetSel(selMode,selSet,revision); }
 function exOpen(){
   document.body.className="";
   $("root").innerHTML=EX_HTML; menuOpen=false;
-  selMode="all"; selSet={}; revision=false; kbResume=false;   // « Tous » à chaque ouverture du mode
-  missed=loadMissed();
+  kbResume=false; revision=false;
+  missed=loadMissed(); restoreChoice();
   $("ex-home").addEventListener("click",function(){ if(window.goHome) window.goHome(); });
   // Garder le champ actif quand on touche un bouton : sinon le clavier se ferme avant même le clic.
   ["mainbtn","dontknow"].forEach(function(id){ $(id).addEventListener("mousedown",function(e){ e.preventDefault(); }); });

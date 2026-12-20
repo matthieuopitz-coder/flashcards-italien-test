@@ -251,11 +251,6 @@
   .net-note { position:fixed; left:50%; bottom:30px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 24px); z-index:50; padding:7px 14px; border-radius:14px; background:rgba(23,48,77,.92); color:#fff; font-size:12px; line-height:1.35; text-align:center; pointer-events:none; }
   body:has(.hub) .net-note { bottom:84px; }
 
-  /* TEST : choix provisoire de la vibration */
-  .vib-test { align-self:center; margin-bottom:14px; text-align:center; color:rgba(255,255,255,.9); font-size:13px; }
-  .vib-test div { display:flex; gap:6px; margin-top:6px; }
-  .vib-test button { padding:7px 11px; border-radius:10px; border:1.5px solid rgba(255,255,255,.5); background:transparent; color:#fff; font-size:13px; font-weight:600; cursor:pointer; }
-  .vib-test button[aria-pressed=true] { background:#fff; color:var(--ink); }
   .mute-btn { position:absolute; z-index:40; top:calc(8px + env(safe-area-inset-top,0px)); right:8px; width:36px; height:36px; padding:7px; border:none; border-radius:50%; background:rgba(255,255,255,.16); color:#fff; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .mute-btn svg { display:block; width:22px; height:22px; }
   .mute-btn[aria-pressed=true] { background:rgba(0,0,0,.22); color:rgba(255,255,255,.85); }
@@ -389,7 +384,7 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
 const APP_URL = window.location.origin + window.location.pathname;
-const VERSION = "V8.16";
+const VERSION = "V8.17";
 
 // Mode aperçu (test) : ?preview=itfr (italien), ?preview=frit (français), ?preview=pick (écran de choix)
 // En aperçu, AUCUNE sauvegarde n'est faite : les données du compte ne sont jamais modifiées.
@@ -1211,22 +1206,9 @@ function cancelBtnPress() {
   if (btnPressTimer !== "long") clearTimeout(btnPressTimer);
 }
 // ===== Retour tactile et sonore =====
-// Vibration : courte si c'est juste, longue si c'est faux. Sans effet sur iPhone et ordinateur.
-var VIB_KO = 800;
-function buzz(good) { try { if (navigator.vibrate) navigator.vibrate(good ? 45 : VIB_KO); } catch (e) {} }
+// Vibration brève, seulement si c'est faux (une bonne réponse a le son). Sans effet sur iPhone et ordinateur.
+function buzz(good) { try { if (!good && navigator.vibrate) navigator.vibrate(100); } catch (e) {} }
 window.buzz = buzz;
-/* TEST-DEBUT : choix provisoire de la durée, sur l'accueil. À retirer de la vraie appli, avec vibTest() dans renderHome. */
-try { VIB_KO = +localStorage.getItem("fc_vib_test") || VIB_KO; } catch (e) {}
-function vibTest() {
-  return "<div class='vib-test'><span>Essai : vibration des erreurs</span><div>" + [80, 150, 300, 800].map(function(ms) {
-    return "<button aria-pressed='" + (ms === VIB_KO) + "' onclick='setVib(" + ms + ")'>" + String(ms / 1000).replace(".", ",") + " s</button>"; }).join("") + "</div></div>";
-}
-window.setVib = function(ms) {
-  VIB_KO = ms; try { localStorage.setItem("fc_vib_test", ms); } catch (e) {}
-  var d = document.querySelector(".vib-test"); if (d) d.outerHTML = vibTest();
-  buzz(false);
-};
-/* TEST-FIN */
 
 // Son joué quand la réponse est juste. Fabriqué par le navigateur : aucun fichier à charger.
 var audioCtx = null;
@@ -1834,7 +1816,7 @@ function renderHome(){
   var h="<div class='hub'><h2>"+appTitle()+"</h2><div class='hub-cards'>";
   h+="<button class='hub-card hc-flash' onclick=\"pickMode(this,'cards')\"><span class='hc-face'><span class='hc-art'><img src='layer_fr.png' alt=''><img src='layer_it.png' alt=''><img src='layer_ar.png' alt=''></span><span class='hc-name'>Flashcards</span><span class='hc-count'>"+cardsToday+" aujourd\u2019hui</span></span></button>";
   h+="<button class='hub-card hc-exo' onclick=\"pickMode(this,'exercises')\"><span class='hc-face'><span class='hc-art'>"+EXO_ART+"</span><span class='hc-name'>Exercices</span><span class='hc-count'>"+exToday+" aujourd\u2019hui</span></span></button>";
-  h+="</div>"+vibTest()+"<button class='hub-contact' onclick='openContact()'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='5' width='18' height='14' rx='2.5'/><path d='M3.8 7l8.2 6 8.2-6'/></svg>Contact</button></div>";
+  h+="</div><button class='hub-contact' onclick='openContact()'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='5' width='18' height='14' rx='2.5'/><path d='M3.8 7l8.2 6 8.2-6'/></svg>Contact</button></div>";
   root.innerHTML=h; setFooter();
 }
 

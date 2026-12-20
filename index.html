@@ -364,7 +364,7 @@ import {
   GoogleAuthProvider, signInWithRedirect, signInWithPopup, getRedirectResult
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, setDoc
+  getFirestore, doc, getDocFromServer, setDoc
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -384,7 +384,7 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
 const APP_URL = window.location.origin + window.location.pathname;
-const VERSION = "V8.17";
+const VERSION = "V8.18";
 
 // Mode aperçu (test) : ?preview=itfr (italien), ?preview=frit (français), ?preview=pick (écran de choix)
 // En aperçu, AUCUNE sauvegarde n'est faite : les données du compte ne sont jamais modifiées.
@@ -515,7 +515,11 @@ var UI = {
     login_google_err:function(m){ return "Erreur de connexion Google : " + m; }, login_google_retry:"réessaie.",
     login_link_expired:"Erreur de connexion : le lien est peut-être expiré. Réessaie.",
     confirm_email_prompt:"Confirme ton adresse email pour terminer la connexion :",
-    load_error:"Impossible de charger tes cartes. Elles sont toujours enregistrées dans ton compte : vérifie ta connexion internet, puis réessaie.", retry:"Réessayer", mute:"Couper le son",
+    load_error:"Impossible de charger tes cartes. Elles sont toujours enregistrées dans ton compte : vérifie ta connexion internet, puis réessaie.", retry:"Réessayer",
+    import_confirm:function(n,m){ return "Remplacer tes " + n + " cartes actuelles par les " + m + " cartes du fichier ?"; },
+    shrink_confirm:function(n,m){ return "Attention : ton compte contient " + n + " cartes, mais cet appareil n'en a plus que " + m + ".\n\nEnregistrer quand même ? (Annuler = reprendre les cartes de ton compte)"; },
+    backup_none:"Aucune copie de secours sur cet appareil.", backup_found:function(n,d){ return "Télécharger la copie de secours du " + d + " (" + n + " cartes) ? Tu pourras ensuite l'importer depuis l'onglet Cartes."; },
+    mute:"Couper le son",
     net_note:"Pas de connexion à ton compte : tes réponses sont gardées sur cet appareil.",
     footer_by:"Application développée par Matthieu Opitz",
     pick_sub:"Choisis la langue · Scegli la lingua"
@@ -580,7 +584,11 @@ var UI = {
     login_google_err:function(m){ return "Errore di accesso Google: " + m; }, login_google_retry:"riprova.",
     login_link_expired:"Errore di accesso: il link potrebbe essere scaduto. Riprova.",
     confirm_email_prompt:"Conferma il tuo indirizzo email per completare l'accesso:",
-    load_error:"Impossibile caricare le tue carte. Sono sempre salvate nel tuo account: controlla la connessione a internet e riprova.", retry:"Riprova", mute:"Disattiva l'audio",
+    load_error:"Impossibile caricare le tue carte. Sono sempre salvate nel tuo account: controlla la connessione a internet e riprova.", retry:"Riprova",
+    import_confirm:function(n,m){ return "Sostituire le tue " + n + " carte attuali con le " + m + " carte del file?"; },
+    shrink_confirm:function(n,m){ return "Attenzione: il tuo account contiene " + n + " carte, ma questo dispositivo ne ha solo " + m + ".\n\nSalvare lo stesso? (Annulla = riprendere le carte del tuo account)"; },
+    backup_none:"Nessuna copia di sicurezza su questo dispositivo.", backup_found:function(n,d){ return "Scaricare la copia di sicurezza del " + d + " (" + n + " carte)? Potrai poi importarla dalla scheda Carte."; },
+    mute:"Disattiva l'audio",
     net_note:"Nessuna connessione al tuo account: le tue risposte restano su questo dispositivo.",
     footer_by:"App sviluppata da Matthieu Opitz",
     pick_sub:"Scegli la lingua · Choisis la langue"
@@ -679,15 +687,21 @@ function saveDaily() { localStorage.setItem("fc_daily_test", JSON.stringify(dail
 function localKey() { return currentUser ? "fc_cards_" + currentUser.uid : "fc_cards"; }
 function localScoresKey() { return currentUser ? "fc_scores_" + currentUser.uid : "fc_scores"; }
 
-// Règle de sécurité : on n'écrit JAMAIS dans le compte tant qu'on n'a pas réussi à le lire (cloudReady).
-// fc_meta_<uid> garde, à côté des cartes : le sens d'apprentissage, les exercices, la version du compte
-// dont part la copie locale (base), nos envois en attente (pending) et s'il reste des réponses à envoyer (dirty).
-var cloudReady = false, baseUpdated = null, pending = [], dirty = false, saveSeq = 0;
+// ===== Sauvegarde : règles de sécurité =====
+// 1. On n'écrit JAMAIS dans le compte tant qu'on n'a pas réussi à le lire sur le serveur (cloudReady).
+// 2. On n'envoie que ce qui a changé : faire des exercices ne réécrit pas les cartes.
+// 3. Au retour dans l'appli, on relit le compte avant d'écrire : un appareil resté ouvert avec un vieux paquet
+//    n'écrase plus les cartes ajoutées ailleurs.
+// 4. Si le paquet a fondu de moitié, on demande confirmation avant d'enregistrer.
+// fc_meta_<uid> garde, à côté des cartes : le sens d'apprentissage, les exercices, la version du compte dont part
+// la copie locale (base), nos envois en attente (pending) et ce qu'il reste à envoyer (dirty = cartes, dirtyEx = exercices).
+var cloudReady = false, baseUpdated = null, pending = [], dirty = false, dirtyEx = false, saveSeq = 0;
+var lastSync = 0, cloudCount = 0, allowShrink = false;
 function metaKey() { return "fc_meta_" + (currentUser ? currentUser.uid : ""); }
 function readJson(key) { try { return JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; } }
 function writeMeta() {
   if (PREVIEW || !currentUser) return;
-  localStorage.setItem(metaKey(), JSON.stringify({ mode: MODE, exercises: exProgress, base: baseUpdated, pending: pending, dirty: dirty }));
+  localStorage.setItem(metaKey(), JSON.stringify({ mode: MODE, exercises: exProgress, base: baseUpdated, pending: pending, dirty: dirty, dirtyEx: dirtyEx }));
 }
 
 function saveLocal() {
@@ -698,10 +712,17 @@ function saveLocal() {
 }
 
 var saveTimeout = null;
-function save() {
+function save() {            // cartes et scores
   if (PREVIEW) return;
   saveSeq++; dirty = true;
-  saveLocal();
+  saveLocal(); queueCloud();
+}
+function saveEx() {          // exercices seulement
+  if (PREVIEW) return;
+  saveSeq++; dirtyEx = true;
+  writeMeta(); queueCloud();
+}
+function queueCloud() {
   if (!currentUser) return;
   if (!cloudReady) { resync(); return; }
   syncState = t("sync_saving");
@@ -710,18 +731,27 @@ function save() {
   saveTimeout = setTimeout(saveToCloud, 800);
 }
 
+function shrinkOk() {
+  if (allowShrink || cloudCount < 20 || cards.length >= cloudCount / 2) return true;
+  if (confirm(t("shrink_confirm", cloudCount, cards.length))) { allowShrink = true; return true; }
+  dirty = false; writeMeta(); location.reload();     // on reprend les cartes du compte
+  return false;
+}
+
 async function saveToCloud() {
-  if (!currentUser || PREVIEW || !cloudReady) return;
-  var seq = saveSeq, stamp = Date.now();
+  if (!currentUser || PREVIEW || !cloudReady || !(dirty || dirtyEx)) return;
+  if (dirty && !shrinkOk()) return;
+  var seq = saveSeq, stamp = Date.now(), count = cards.length, data = { updated: stamp };
+  if (dirty) { data.cards = cards; data.scores = scores; data.mode = MODE; }
+  if (dirtyEx) data.exercises = exProgress;
   pending = pending.concat([stamp]).slice(-20);
   writeMeta();
   try {
-    await setDoc(doc(db, "users", currentUser.uid), {
-      cards: cards, scores: scores, mode: MODE, exercises: exProgress, updated: stamp
-    });
-    baseUpdated = stamp;
+    await setDoc(doc(db, "users", currentUser.uid), data, { mergeFields: Object.keys(data) });
+    baseUpdated = stamp; lastSync = Date.now();
+    if (data.cards) { cloudCount = count; allowShrink = false; }
     pending = pending.filter(function(p){ return p > stamp; });
-    if (seq === saveSeq) dirty = false;
+    if (seq === saveSeq) { dirty = false; dirtyEx = false; }
     writeMeta();
     syncState = t("sync_saved");
     updateSyncStatus();
@@ -732,27 +762,44 @@ async function saveToCloud() {
   }
 }
 
-// Tant que le compte n'a pas pu être lu : nouvel essai au retour du réseau, de l'appli, et toutes les 20 s.
+function isTyping() {
+  return Array.prototype.some.call(document.querySelectorAll("#root input, #root textarea, #modal-container input, #modal-container textarea"),
+    function(i){ return i.type !== "checkbox" && !!i.value; });
+}
+
+// Relit le compte : après un échec (retour du réseau, toutes les 20 s) ou au retour dans l'appli.
 var resyncing = false;
 async function resync() {
   if (resyncing || cloudReady || !currentUser || PREVIEW || !appReady) return;
-  if (navigator.onLine === false) return;
+  if (navigator.onLine === false) { updateNetNote(); return; }
   resyncing = true;
   var before = JSON.stringify([cards, MODE]);
   var res = await loadFromCloud(true);
   resyncing = false;
-  if (!cloudReady) return;
   updateNetNote();
+  if (!cloudReady) return;
   if (res && res.needsPicker) { appReady = false; navSync(); updateMute(); renderPicker(); return; }
   if (window.EX && activity === "exercises") window.EX.reloadMissed();
   if (JSON.stringify([cards, MODE]) !== before) {
     uiLang = MODE.known; applyTheme(); buildDeck();
     if (MODE.learn !== "it") activity = "cards";
-    if (activity !== "exercises") render();
+    if (activity !== "exercises" && !isTyping()) render();
   }
 }
+var hiddenAt = 0;
+function onReturn() {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  var away = hiddenAt ? Date.now() - hiddenAt : 0; hiddenAt = 0;
+  if (!appReady || !currentUser || PREVIEW) return;
+  // Appli laissée ouverte plus de 4 h : on repart comme à l'ouverture, avec la dernière version en ligne.
+  if (away > 4 * 3600 * 1000 && navigator.onLine !== false && !isTyping()) { location.reload(); return; }
+  if (cloudReady && Date.now() - lastSync > 60000) cloudReady = false;
+  resync();
+}
+document.addEventListener("visibilitychange", onReturn);
+window.addEventListener("focus", onReturn);
 window.addEventListener("online", resync);
-document.addEventListener("visibilitychange", function(){ if (!document.hidden) resync(); });
+window.addEventListener("offline", function(){ cloudReady = false; updateNetNote(); });
 setInterval(resync, 20000);
 
 function updateNetNote() {
@@ -763,6 +810,22 @@ function updateNetNote() {
   el.textContent = t("net_note");
 }
 
+// Copie de secours sur l'appareil : avant la première utilisation de la V8, et avant chaque import.
+// Pour la récupérer : ouvrir l'appli avec ?sauvegarde (ou ?sauvegarde=import) à la fin de l'adresse.
+function backup(name, c, s, m) {
+  try { localStorage.setItem("fc_backup_" + name + "_" + currentUser.uid, JSON.stringify({ date: new Date().toISOString(), cards: c, scores: s, mode: m })); } catch (e) {}
+}
+function offerBackup() {
+  var want = new URLSearchParams(location.search).get("sauvegarde");
+  if (want === null || !currentUser) return;
+  var b = readJson("fc_backup_" + (want === "import" ? "import" : "v7") + "_" + currentUser.uid);
+  if (!b) { alert(t("backup_none")); return; }
+  if (!confirm(t("backup_found", b.cards.length, b.date.slice(0, 10)))) return;
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(b, null, 2)], { type: "application/json" }));
+  a.download = "flashcards-sauvegarde-" + b.date.slice(0, 10) + ".json"; a.click();
+}
+
 // Charge le compte. Retourne { needsPicker:true } si c'est un nouveau compte sans cartes ni mode
 // (→ écran de choix de langue), { loadError:true } si rien n'est lisible (ni compte, ni copie locale).
 function nextFreeId() { return cards.length ? Math.max.apply(null, cards.map(function(c){ return c.id; })) + 1 : 1; }
@@ -770,10 +833,11 @@ function setEx(e) { exProgress = normalizeEx(e); window.exProgress = exProgress;
 
 async function readCloud(hasCopy) {
   var ref = doc(db, "users", currentUser.uid);
-  if (!hasCopy) return getDoc(ref);
+  // Toujours depuis le serveur : une copie gardée en mémoire par Firebase ne compte pas comme une lecture du compte.
+  if (!hasCopy) return getDocFromServer(ref);
   // Une copie locale existe : inutile d'attendre longtemps un réseau absent.
   if (navigator.onLine === false) throw new Error("offline");
-  return Promise.race([getDoc(ref), new Promise(function(_, no){ setTimeout(function(){ no(new Error("timeout")); }, 8000); })]);
+  return Promise.race([getDocFromServer(ref), new Promise(function(_, no){ setTimeout(function(){ no(new Error("timeout")); }, 8000); })]);
 }
 
 async function loadFromCloud(retry) {
@@ -792,15 +856,18 @@ async function loadFromCloud(retry) {
     cards = localCards.map(normalizeCard); scores = localScores;
     MODE = (meta && meta.mode && meta.mode.known && meta.mode.learn) ? meta.mode : { known: "fr", learn: "it" };
     setEx(meta && meta.exercises);
-    baseUpdated = meta ? meta.base : null; pending = (meta && meta.pending) || []; dirty = !!(meta && meta.dirty);
+    baseUpdated = meta ? meta.base : null; pending = (meta && meta.pending) || []; dirty = !!(meta && meta.dirty); dirtyEx = !!(meta && meta.dirtyEx);
     nextId = nextFreeId();
     return { needsPicker:false };
   }
-  if (!snap.exists()) { cloudReady = true; return { needsPicker:true }; }   // nouveau compte
+  if (!snap.exists()) { cloudReady = true; lastSync = Date.now(); return { needsPicker:true }; }   // nouveau compte
 
   // Relire la copie locale : des réponses ont pu être ajoutées pendant la lecture du compte.
   meta = readJson(metaKey()); localCards = readJson(localKey()); localScores = readJson(localScoresKey()) || {};
-  var data = snap.data(), cloudStamp = data.updated || null, push = false;
+  var data = snap.data(), cloudStamp = data.updated || null, pushCards = false, pushEx = false;
+  var inCloud = Array.isArray(data.cards) ? data.cards.length : 0;
+  if (!PREVIEW && inCloud && data.exercises === undefined && !localStorage.getItem("fc_backup_v7_" + currentUser.uid))
+    backup("v7", data.cards, data.scores || {}, data.mode || null);
   if (data.cards && Array.isArray(data.cards)) { cards = data.cards.map(normalizeCard); scores = data.scores || {}; }
   else { cards = INITIAL_CARDS.map(normalizeCard); scores = {}; }
   MODE = (data.mode && data.mode.known && data.mode.learn)
@@ -809,28 +876,40 @@ async function loadFromCloud(retry) {
   setEx(data.exercises);
   nextId = nextFreeId();
 
-  // Des réponses faites hors ligne attendent sur cet appareil.
-  if (!PREVIEW && meta && meta.dirty && Array.isArray(localCards)) {
+  // Ce qui attend sur cet appareil (réponses faites hors ligne, envoi interrompu).
+  if (!PREVIEW && meta) {
     var untouched = cloudStamp === meta.base || (meta.pending || []).indexOf(cloudStamp) !== -1;
-    if (untouched) {
-      // Le compte n'a pas bougé ailleurs entre-temps : la copie locale est la plus récente.
-      cards = localCards.map(normalizeCard); scores = localScores; setEx(meta.exercises); push = true;
-    } else {
-      // Le compte a changé sur un autre appareil : il fait foi, on y ajoute les cartes créées ici et les exercices ratés.
-      var known = {}; cards.forEach(function(c){ known[c.fr + "\u0000" + c.it] = true; });
-      localCards.map(normalizeCard).forEach(function(c){
-        if (!meta.base || !c.createdAt || c.createdAt <= meta.base || known[c.fr + "\u0000" + c.it]) return;
-        var old = c.id; nextId = nextFreeId(); c.id = nextId; cards.push(c);
-        if (localScores[old]) scores[c.id] = localScores[old];
-        push = true;
-      });
-      ((meta.exercises && meta.exercises.missed) || []).forEach(function(id){ if (exProgress.missed.indexOf(id) === -1) { exProgress.missed.push(id); push = true; } });
+    var waitEx = meta.dirtyEx === undefined ? meta.dirty : meta.dirtyEx;
+    if (meta.dirty && Array.isArray(localCards)) {
+      if (untouched) {
+        // Le compte n'a pas bougé ailleurs entre-temps : la copie locale est la plus récente.
+        cards = localCards.map(normalizeCard); scores = localScores; pushCards = true;
+      } else {
+        // Le compte a changé sur un autre appareil : il fait foi. On y ajoute les cartes créées ici,
+        // et pour les cartes communes on garde le score qui compte le plus de réponses.
+        var key = function(c){ return c.fr + "\u0000" + c.it; }, total = function(x){ return x ? (x.right || 0) + (x.wrong || 0) : 0; };
+        var known = {}; cards.forEach(function(c){ known[key(c)] = c; });
+        localCards.map(normalizeCard).forEach(function(c){
+          var same = known[key(c)], mine = localScores[c.id];
+          if (same) { if (total(mine) > total(scores[same.id])) { scores[same.id] = mine; pushCards = true; } return; }
+          if (!meta.base || !c.createdAt || c.createdAt <= meta.base) return;
+          nextId = nextFreeId(); c.id = nextId; cards.push(c);
+          if (mine) scores[c.id] = mine;
+          pushCards = true;
+        });
+      }
+    }
+    if (meta.exercises && (waitEx || data.exercises === undefined)) {
+      // data.exercises absent : une ancienne version (V7) ouverte ailleurs l'a effacé, on le remet.
+      if (untouched || data.exercises === undefined) { setEx(meta.exercises); pushEx = true; }
+      else (meta.exercises.missed || []).forEach(function(id){ if (exProgress.missed.indexOf(id) === -1) { exProgress.missed.push(id); pushEx = true; } });
     }
     nextId = nextFreeId();
   }
-  cloudReady = true; baseUpdated = cloudStamp; pending = []; dirty = push;
+  cloudReady = true; baseUpdated = cloudStamp; pending = []; lastSync = Date.now(); cloudCount = inCloud;
+  dirty = pushCards; dirtyEx = pushEx;
   saveLocal();
-  if (push) save();
+  if (pushCards || pushEx) { saveSeq++; queueCloud(); }
   return { needsPicker:false };
 }
 
@@ -1490,9 +1569,14 @@ function importCardsFile(e) {
     try {
       var data = JSON.parse(ev.target.result);
       if (data.cards && Array.isArray(data.cards)) {
+        if (cards.length > 5) {
+          if (!confirm(t("import_confirm", cards.length, data.cards.length))) return;
+          if (currentUser) backup("import", cards, scores, MODE);
+        }
         cards = data.cards.map(normalizeCard);
         scores = data.scores || {};
         nextId = cards.length ? Math.max.apply(null, cards.map(function(c){ return c.id; })) + 1 : 1;
+        allowShrink = true;
         save(); buildDeck(); render();
         alert(t("import_success", cards.length));
       } else { alert(t("import_invalid")); }
@@ -1552,7 +1636,7 @@ async function chooseMode(known, learn) {
   nextId = cards.length ? Math.max.apply(null, cards.map(function(c){ return c.id; })) + 1 : 1;
   view = "study";
   activity = (learn === "it") ? "home" : "cards";
-  cloudReady = true; baseUpdated = null; pending = []; dirty = true;
+  cloudReady = true; baseUpdated = null; pending = []; dirty = true; dirtyEx = true; cloudCount = 0; saveSeq++;
   saveLocal();
   buildDeck();
   appReady = true;
@@ -1635,7 +1719,7 @@ function maybeShowWhatsNew() {
   if (MODE.known !== "fr" || MODE.learn !== "it") return;
   if (whatsNewShown) return;
   var seen = false;
-  try { seen = localStorage.getItem("fc_whatsnew_v6") === "1"; } catch (e) {}
+  try { seen = localStorage.getItem("fc_whatsnew_v8") === "1"; } catch (e) {}
   if (seen) return;
   if (cards.length === 5) return;
   whatsNewShown = true;
@@ -1644,18 +1728,18 @@ function maybeShowWhatsNew() {
 function showWhatsNew() {
   document.getElementById("modal-container").innerHTML =
     "<div class='modal-overlay'><div class='modal'>" +
-    "<h3>✨ Nouveautés</h3>" +
-    "<div style='font-size:15px;color:#333;line-height:1.55'>" +
-    "<p style='margin-bottom:12px'>L'appli s'est enrichie de deux fonctionnalités :</p>" +
-    "<p style='margin-bottom:10px'><b>🔎 Filtrer</b> — un bouton sous ton score (onglet Étudier) te permet de réviser seulement certaines cartes : celles du jour, des 7 ou 30 derniers jours, ou les cartes difficiles.</p>" +
-    "<p style='background:#f3ecdd;color:#7a5c1a;border-radius:10px;padding:10px 12px;margin-bottom:12px'>⚠️ Les filtres par date (jour / 7 j / 30 j) ne concernent que les cartes ajoutées à partir de maintenant : les cartes plus anciennes n'ont pas de date d'ajout enregistrée.</p>" +
-    "<p style='margin-bottom:12px'><b>🔊 Audio</b> — au dos de chaque carte, un bouton haut-parleur prononce le mot italien à voix haute.</p>" +
+    "<h3>✨ Du nouveau dans l'appli</h3>" +
+    "<div style='font-size:15px;color:#333;line-height:1.5'>" +
+    "<p style='margin:10px 0'><b>✍️ Des exercices de conjugaison</b><br>Sept temps, des phrases variées, la correction dans la phrase et un rappel quand tu en as besoin.</p>" +
+    "<p style='margin:10px 0'><b>🗂️ Tes cartes n'ont pas bougé</b><br>L'appli s'ouvre maintenant sur un accueil : touche « Flashcards » pour les retrouver, avec tes scores.</p>" +
+    "<p style='margin:10px 0'><b>🔊 Un son quand c'est juste</b><br>Pour le couper, touche le haut-parleur en haut à droite.</p>" +
+    "<p style='margin:10px 0'><b>✉️ Un bouton Contact</b><br>Un problème, une idée ? Écris-moi depuis l'accueil.</p>" +
     "</div>" +
-    "<button class='btn-save' data-back style='width:100%;margin-top:16px' onclick='dismissWhatsNew()'>J'ai compris</button>" +
+    "<button class='btn-save' data-back style='width:100%;margin-top:12px' onclick='dismissWhatsNew()'>J'ai compris</button>" +
     "</div></div>";
 }
 function dismissWhatsNew() {
-  try { localStorage.setItem("fc_whatsnew_v6", "1"); } catch (e) {}
+  try { localStorage.setItem("fc_whatsnew_v8", "1"); } catch (e) {}
   closeModal();
 }
 
@@ -1767,7 +1851,7 @@ onAuthStateChanged(auth, async function(user) {
     buildDeck();
     appReady = true;
     render();
-    updateNetNote();
+    updateNetNote(); offerBackup();
     if (!PREVIEW) maybeShowWhatsNew();
   } else {
     currentUser = null;
@@ -1793,7 +1877,7 @@ function normalizeEx(e){
 }
 var exProgress = defaultEx();
 window.exProgress = exProgress;
-function exCloudSave(){ if(PREVIEW) return; save(); }
+function exCloudSave(){ saveEx(); }
 window.exSaveMissed = function(arr){ exProgress.missed = arr; exCloudSave(); };
 window.exSetSel = function(m,s,rev){ exProgress.selMode = m; exProgress.selSet = Object.assign({},s); exProgress.selRev = rev; exCloudSave(); };
 window.exTally = function(worst){ if(!exProgress.daily||exProgress.daily.date!==todayKey()) exProgress.daily={date:todayKey(),right:0,wrong:0}; if(worst==="ko") exProgress.daily.wrong++; else exProgress.daily.right++; exCloudSave(); };

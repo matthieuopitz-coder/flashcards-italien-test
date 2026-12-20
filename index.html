@@ -223,7 +223,7 @@
   .hub h2 { margin:26px 0 0; font-size:clamp(23px,7.2vw,29px); font-weight:600; white-space:nowrap; }
   .hub h2 .testbadge { margin-left:2px; }
   .hub-cards { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin:auto 0; padding:24px 4px; }
-  .hub-card { aspect-ratio:3/4.5; padding:7px; border:2.5px solid var(--trait); border-radius:22px; background:#fff; cursor:pointer; box-shadow:0 10px 22px rgba(0,0,0,.28); transition:transform .18s ease; -webkit-tap-highlight-color:transparent; font-family:inherit; }
+  .hub-card { aspect-ratio:3/4.5; padding:7px; border:1.5px solid var(--trait); border-radius:22px; background:#fff; cursor:pointer; box-shadow:0 10px 22px rgba(0,0,0,.28); transition:transform .18s ease; -webkit-tap-highlight-color:transparent; font-family:inherit; }
   .hub-card.hc-flash { transform:rotate(-3deg); }
   .hub-card.hc-exo { transform:rotate(3deg) translateY(10px); }
   .hub-card:active { transform:rotate(0) scale(.97); }
@@ -251,6 +251,11 @@
   .net-note { position:fixed; left:50%; bottom:30px; transform:translateX(-50%); width:max-content; max-width:calc(100% - 24px); z-index:50; padding:7px 14px; border-radius:14px; background:rgba(23,48,77,.92); color:#fff; font-size:12px; line-height:1.35; text-align:center; pointer-events:none; }
   body:has(.hub) .net-note { bottom:84px; }
 
+  /* TEST : choix provisoire de la vibration */
+  .vib-test { align-self:center; margin-bottom:14px; text-align:center; color:rgba(255,255,255,.9); font-size:13px; }
+  .vib-test div { display:flex; gap:6px; margin-top:6px; }
+  .vib-test button { padding:7px 11px; border-radius:10px; border:1.5px solid rgba(255,255,255,.5); background:transparent; color:#fff; font-size:13px; font-weight:600; cursor:pointer; }
+  .vib-test button[aria-pressed=true] { background:#fff; color:var(--ink); }
   .mute-btn { position:absolute; z-index:40; top:calc(8px + env(safe-area-inset-top,0px)); right:8px; width:36px; height:36px; padding:7px; border:none; border-radius:50%; background:rgba(255,255,255,.16); color:#fff; cursor:pointer; -webkit-tap-highlight-color:transparent; }
   .mute-btn svg { display:block; width:22px; height:22px; }
   .mute-btn[aria-pressed=true] { background:rgba(0,0,0,.22); color:rgba(255,255,255,.85); }
@@ -285,9 +290,9 @@
   #exroot #topic-ok:disabled { opacity:.45; }
 
   #exroot .ex-card { position:relative; background:#fff; border:2.5px solid #d9dfe6; border-radius:16px; padding:13px 16px 14px; box-shadow:0 12px 34px rgba(0,0,0,.16); transition:border-color .2s, box-shadow .2s, background-color .2s; }
-  #exroot .ex-card.good { border-color:var(--success); background:#dff2e7; box-shadow:inset 0 0 26px 3px rgba(0,146,70,.45); }
-  #exroot .ex-card.near { border-color:#E08A1E; background:#fdeeda; box-shadow:inset 0 0 26px 3px rgba(224,138,30,.5); }
-  #exroot .ex-card.bad { border-color:var(--danger); background:#fbe2e4; box-shadow:inset 0 0 26px 3px rgba(206,43,55,.42); }
+  #exroot .ex-card.good { border-color:var(--success); background:#eef9f2; box-shadow:inset 0 0 24px 5px rgba(0,122,58,.62); }
+  #exroot .ex-card.near { border-color:#E08A1E; background:#fff6ea; box-shadow:inset 0 0 24px 5px rgba(205,115,10,.62); }
+  #exroot .ex-card.bad { border-color:var(--danger); background:#fef0f1; box-shadow:inset 0 0 24px 5px rgba(190,30,42,.58); }
   #exroot .ex-card.good, #exroot .ex-card.near, #exroot .ex-card.bad { --ok-txt:#00703a; --ko-txt:#b81f2b; --near-txt:#9a5a06; }
   #exroot .ex-card.good .scoreline, #exroot .ex-card.near .scoreline, #exroot .ex-card.bad .scoreline, #exroot .ex-card .note { color:#4d5966 !important; }
   #exroot .ex-card.good .inf, #exroot .ex-card.near .inf, #exroot .ex-card.bad .inf { color:#5c6875; }
@@ -384,7 +389,7 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
 const APP_URL = window.location.origin + window.location.pathname;
-const VERSION = "V8.15";
+const VERSION = "V8.16";
 
 // Mode aperçu (test) : ?preview=itfr (italien), ?preview=frit (français), ?preview=pick (écran de choix)
 // En aperçu, AUCUNE sauvegarde n'est faite : les données du compte ne sont jamais modifiées.
@@ -1206,10 +1211,22 @@ function cancelBtnPress() {
   if (btnPressTimer !== "long") clearTimeout(btnPressTimer);
 }
 // ===== Retour tactile et sonore =====
-// Vibration : courte si c'est juste ; un peu plus longue si c'est faux, hachée en petites impulsions car
-// un site ne peut pas régler l'intensité du moteur (c'est ce qui l'adoucit). Sans effet sur iPhone et ordinateur.
-function buzz(good) { try { if (navigator.vibrate) navigator.vibrate(good ? 45 : [22, 14, 22, 14, 22, 14, 22]); } catch (e) {} }
+// Vibration : courte si c'est juste, longue si c'est faux. Sans effet sur iPhone et ordinateur.
+var VIB_KO = 800;
+function buzz(good) { try { if (navigator.vibrate) navigator.vibrate(good ? 45 : VIB_KO); } catch (e) {} }
 window.buzz = buzz;
+/* TEST-DEBUT : choix provisoire de la durée, sur l'accueil. À retirer de la vraie appli, avec vibTest() dans renderHome. */
+try { VIB_KO = +localStorage.getItem("fc_vib_test") || VIB_KO; } catch (e) {}
+function vibTest() {
+  return "<div class='vib-test'><span>Essai : vibration des erreurs</span><div>" + [80, 150, 300, 800].map(function(ms) {
+    return "<button aria-pressed='" + (ms === VIB_KO) + "' onclick='setVib(" + ms + ")'>" + String(ms / 1000).replace(".", ",") + " s</button>"; }).join("") + "</div></div>";
+}
+window.setVib = function(ms) {
+  VIB_KO = ms; try { localStorage.setItem("fc_vib_test", ms); } catch (e) {}
+  var d = document.querySelector(".vib-test"); if (d) d.outerHTML = vibTest();
+  buzz(false);
+};
+/* TEST-FIN */
 
 // Son joué quand la réponse est juste. Fabriqué par le navigateur : aucun fichier à charger.
 var audioCtx = null;
@@ -1273,8 +1290,8 @@ function flashBtn(id, correct) {
     for (var i = 0; i < faces.length; i++) {
       faces[i].style.borderColor = col;
       faces[i].style.borderWidth = "3px";
-      faces[i].style.boxShadow = "inset 0 0 26px 3px rgba(" + rgb + ",0.55)";
-      faces[i].style.backgroundImage = "linear-gradient(rgba(" + rgb + ",.15),rgba(" + rgb + ",.15))";
+      faces[i].style.boxShadow = "inset 0 0 24px 5px rgba(" + rgb + ",0.72)";
+      faces[i].style.backgroundImage = "linear-gradient(rgba(" + rgb + ",.08),rgba(" + rgb + ",.08))";
     }
   }
   setTimeout(function() { answer(correct); }, 350);
@@ -1817,7 +1834,7 @@ function renderHome(){
   var h="<div class='hub'><h2>"+appTitle()+"</h2><div class='hub-cards'>";
   h+="<button class='hub-card hc-flash' onclick=\"pickMode(this,'cards')\"><span class='hc-face'><span class='hc-art'><img src='layer_fr.png' alt=''><img src='layer_it.png' alt=''><img src='layer_ar.png' alt=''></span><span class='hc-name'>Flashcards</span><span class='hc-count'>"+cardsToday+" aujourd\u2019hui</span></span></button>";
   h+="<button class='hub-card hc-exo' onclick=\"pickMode(this,'exercises')\"><span class='hc-face'><span class='hc-art'>"+EXO_ART+"</span><span class='hc-name'>Exercices</span><span class='hc-count'>"+exToday+" aujourd\u2019hui</span></span></button>";
-  h+="</div><button class='hub-contact' onclick='openContact()'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='5' width='18' height='14' rx='2.5'/><path d='M3.8 7l8.2 6 8.2-6'/></svg>Contact</button></div>";
+  h+="</div>"+vibTest()+"<button class='hub-contact' onclick='openContact()'><svg viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linejoin='round' aria-hidden='true'><rect x='3' y='5' width='18' height='14' rx='2.5'/><path d='M3.8 7l8.2 6 8.2-6'/></svg>Contact</button></div>";
   root.innerHTML=h; setFooter();
 }
 
@@ -1962,17 +1979,32 @@ var IT_VERBS = [
 {"inf":"stare","pres":["sto","stai","sta","stiamo","state","stanno"],"imperf":["stavo","stavi","stava","stavamo","stavate","stavano"],"fut":["starò","starai","starà","staremo","starete","staranno"],"remoto":["stetti","stesti","stette","stemmo","steste","stettero"],"cong":["stia","stia","stia","stiamo","stiate","stiano"],"congimp":["stessi","stessi","stesse","stessimo","steste","stessero"],"pp":[[["sono stato"],["sono stata"]],[["sei stato"],["sei stata"]],[["è stato"],["è stata"]],[["siamo stati"],["siamo state"]],[["siete stati"],["siete state"]],[["sono stati"],["sono state"]]]}
 ];
 
-/* ===== Contextes : un code par repère de temps. Chaque phrase n'autorise que ceux qui lui vont. =====
-   {o} s'accorde (o/a/i/e), {e} aussi (giovane/giovani). */
+/* ===== Repères : un code par type de repère, plusieurs formulations de même sens. Chaque phrase n'autorise que les codes qui lui vont.
+   {o} s'accorde (o/a/i/e), {e} aussi (giovane/giovani). Avec « @ » c'est une phrase entière (# = complément).
+   « ! » : pas avec io (« credo che io » ne se dit pas) ; « !! » : ni avec io ni avec noi. */
 var CTX = {
-  pres:{ s:"Di solito", p:"Spesso", g:"Ogni giorno", t:"Ogni tanto", w:"Ogni settimana", b:"Il sabato", e:"Ogni estate", y:"Ogni anno", m:"In questo momento", q:"In questo periodo", d:"Da due anni", k:"Da sempre", o:"Ormai" },
-  prossimo:{ i:"Ieri", a:"Stamattina", w:"La settimana scorsa", f:"Poco fa", s:"Ieri sera", y:"L'anno scorso", d:"L'anno scorso, per tre mesi,", g:"La settimana scorsa, per tre giorni,", b:"Stamattina, all'improvviso," },
-  imperf:{ t:"A quei tempi", j:"Da giovan{e}", e:"All'epoca, di solito", k:"Da piccol{o}, ogni estate", q:"Quell'estate, ogni giorno", c:"Da bambin{o}, spesso", n:"A quei tempi, ogni anno", p:"In quel periodo" },
-  remoto:{ m:"Molti anni fa", g:"Quel giorno", y:"Quell'anno", t:"Tanto tempo fa", s:"Quella sera", z:"Quella notte", d:"Dal 1950 al 1960", p:"Quell'anno, per tre mesi,", a:"Quel giorno, all'improvviso," },
-  fut:{ d:"Domani", p:"Presto", y:"L'anno prossimo", f:"Fra poco", w:"La settimana prossima", s:"Domani sera", u:"Prima o poi", m:"Fra molti anni" },
-  cong:{ b:"Bisogna", i:"È importante", m:"È meglio", p:"È possibile", q:"È probabile", s:"Sembra", c:"È un peccato", r:"È strano" },
-  congimp:{ b:"Bisognava", i:"Era importante", m:"Era meglio", p:"Era possibile", q:"Era probabile", s:"Sembrava", c:"Era un peccato", r:"Era strano" }
+  pres:{ s:["Di solito","In genere","Normalmente","Generalmente"], p:["Spesso","Molto spesso","Quasi sempre"], g:["Ogni giorno","Tutti i giorni","Quasi ogni giorno"], t:["Ogni tanto","Qualche volta","A volte","Di tanto in tanto"],
+    w:["Ogni settimana","Tutte le settimane","Una volta alla settimana"], b:["Il sabato","La domenica","Nel fine settimana"], e:["Ogni estate","D'estate","Tutte le estati"], y:["Ogni anno","Tutti gli anni"],
+    m:["In questo momento","Adesso","Proprio adesso"], q:["In questo periodo","In questi mesi"], d:["Da due anni","Da qualche mese","Da molto tempo"], k:["Da sempre"], o:["Ormai"] },
+  prossimo:{ i:["Ieri","L'altro ieri","Due giorni fa","Lunedì scorso","Qualche giorno fa"], a:["Stamattina","Questa mattina"], w:["La settimana scorsa","Il mese scorso","Una settimana fa"], f:["Poco fa","Un'ora fa","Mezz'ora fa","Un momento fa"],
+    s:["Ieri sera","L'altra sera"], y:["L'anno scorso","L'estate scorsa","Due anni fa"], d:["L'anno scorso, per tre mesi,","Nel 2022, per sei mesi,"], g:["La settimana scorsa, per tre giorni,"], b:["Stamattina, all'improvviso,","Ieri, all'improvviso,"] },
+  imperf:{ t:["A quei tempi","In quegli anni","All'epoca"], j:["Da giovan{e}"], e:["All'epoca, di solito,","Quando abitavamo a Torino, spesso","@ {0} spesso #, a quei tempi","@ {0} quasi sempre #, in quegli anni"], k:["Da piccol{o}, ogni estate","@ {0} # ogni estate, da bambin{o}"],
+    q:["Quell'estate, ogni giorno","In quel periodo, tutti i giorni,","@ {0} # quasi ogni giorno, quell'inverno"], c:["Da bambin{o}, qualche volta","@ {0} spesso #, da piccol{o}"], n:["A quei tempi, ogni anno","All'epoca, tutti gli anni"], p:["In quel periodo","In quei mesi"],
+    x:["Mentre @ {0} #, è suonato il telefono","Mentre @ {0} #, si è sentito un forte rumore","Quando è arrivato Paolo, @ {0} #","@ {0} # quando ha cominciato a piovere"] },
+  remoto:{ m:["Molti anni fa","Tanti anni fa","Vent'anni fa"], g:["Quel giorno","Il giorno dopo","Quella volta","Quel lunedì"], y:["Quell'anno","L'anno seguente","Nel 1975"], s:["Quella sera","La sera dopo"], z:["Quella notte"],
+    d:["Dal 1950 al 1960","Dal 1961 al 1968"], p:["Quell'anno, per tre mesi,","Nel 1975, per un anno intero,"], a:["Quel giorno, all'improvviso,","Quella volta, all'improvviso,"] },
+  fut:{ d:["Domani","Dopodomani","Lunedì prossimo","Fra due giorni"], p:["Presto","Fra non molto","Fra qualche mese"], y:["L'anno prossimo","Fra un anno","Fra due anni"], f:["Fra poco","Fra un'ora","Tra mezz'ora"],
+    w:["La settimana prossima","Il mese prossimo","Fra due settimane"], s:["Domani sera","Dopodomani sera"], u:["Prima o poi","Un giorno o l'altro","Vedrai che prima o poi"], m:["Fra molti anni","Fra vent'anni"] },
+  cong:{ b:["Bisogna","Occorre","È necessario"], i:["È importante","È fondamentale","È bene"], m:["È meglio","!Preferisco","Paolo preferisce"], p:["È possibile","Può darsi"], q:["È probabile","!!Penso","!!Credo","!!Immagino","Paolo crede"],
+    s:["!!Sembra","!!Pare","!!Si dice"], c:["È un peccato","!Mi dispiace"], r:["È strano","!Non mi piace","A Paolo non piace","!Non sopporto"] },
+  congimp:{ b:["Bisognava","Occorreva","Era necessario"], i:["Era importante","Era fondamentale"], m:["Era meglio","!Preferivo","Paolo preferiva","!Vorrei"], p:["Era possibile","Non era impossibile"], q:["Era probabile","!!Pensavo","!!Credevo","Paolo credeva"],
+    s:["!!Sembrava","!!Pareva","!!Si diceva"], c:["Era un peccato","!Mi dispiaceva"], r:["Era strano","!Non mi piaceva","A Paolo non piaceva"] }
 };
+/* Repères qui peuvent aussi se placer après le verbe (« i bambini giocano spesso in giardino ») ou en fin de phrase (« … domani »). */
+var MID_OK = { pres:"spto" };
+var END_OK = { pres:"gwbeyqdk", prossimo:"iawfsy", imperf:"tjp", remoto:"mgyszd", fut:"dyfwsm" };
+/* Compléments qui contiennent déjà une indication de temps : pas de repère en fin de phrase. */
+var NO_END = /tutto il giorno|per un mese|molto presto|molto tardi|cena|tre volte|compleanno|ultimo momento|in anticipo|in ritardo|in tempo|un nuovo lavoro/;
 /* Congiuntivo : P = souhaitable, N = regrettable, U = neutre */
 var MOOD = { P:"bimp", N:"crpq", U:"pqs" };
 
@@ -1981,27 +2013,27 @@ var MOOD = { P:"bimp", N:"crpq", U:"pqs" };
 var CORES = [
 ["io",0,"m","studiare","l'italiano con passione","sgq|wd|teq|p|yp|P"],
 ["tu",1,"m","parlare","troppo in fretta","sp|iasf|te|gs||N"],
-["mia sorella",2,"f","ascoltare","la stessa canzone","sgm|iasf|teq|gs|dsf|U"],
-["noi",3,"m","mangiare","una buona pizza insieme","pwtb|isw|ek|gs|dsw|U"],
-["i bambini",5,"m","giocare","in giardino","sgmpe|iaf|teq|g|df|P"],
+["mia sorella",2,"f","ascoltare","la stessa canzone","sgm|iasf|teqx|gs|dsf|U"],
+["noi",3,"m","mangiare","una buona pizza insieme","pwtb|isw|ekx|gs|dsw|U"],
+["i bambini",5,"m","giocare","in giardino","sgmpe|iaf|teqx|g|df|P"],
 ["voi",4,"m","guardare","troppa televisione","sgq|is|teq|gs||N"],
-["Marco",2,"m","leggere","il giornale","sgmp|iaf|teq|gs|df|U"],
-["io",0,"m","scrivere","una lettera ai miei amici","pwtm|iaswf|keq|gms|dpws|P"],
+["Marco",2,"m","leggere","il giornale","sgmp|iaf|teqx|gs|df|U"],
+["io",0,"m","scrivere","una lettera ai miei amici","pwtm|iaswf|keqx|gms|dpws|P"],
 ["tu",1,"m","prendere","l'autobus per andare al lavoro","sgp|iaw|teq|g|dw|P"],
 ["mio padre",2,"m","bere","un bicchiere di vino a cena","sptg|is|teq|gs|ds|U"],
 ["loro",5,"m","vivere","in una grande città","dq|d|tj|d|yp|U"],
 ["noi",3,"m","andare","al mare","epb|iway|ek|gy|dwy|P"],
 ["io",0,"m","dormire","poco e male","spq|iw|teq|z||N"],
-["mia madre",2,"f","cucinare","dei piatti deliziosi","spgb|isw|teq|sg|dsw|U"],
+["mia madre",2,"f","cucinare","dei piatti deliziosi","spgb|isw|teqx|sg|dsw|U"],
 ["tu",1,"m","capire","tutto molto in fretta","sp|ia|tc|g||U"],
 ["gli studenti",5,"m","finire","i compiti prima di cena","sgp|is|teq|gs|ds|P"],
-["io",0,"m","lavorare","in un ufficio in centro","dq|d|tj|p|yp|U"],
-["voi",4,"m","aspettare","l'autobus alla fermata","sgm|iaf|teq|gs|df|P"],
-["Maria",2,"f","cantare","una canzone napoletana","ptm|isf|eqc|gs|dsf|U"],
-["noi",3,"m","viaggiare","in treno per l'Italia","pe|yw|ek|ym|yw|U"],
+["io",0,"m","lavorare","in un ufficio in centro","dq|d|tjx|p|yp|U"],
+["voi",4,"m","aspettare","l'autobus alla fermata","sgm|iaf|teqx|gs|df|P"],
+["Maria",2,"f","cantare","una canzone napoletana","ptm|isf|eqcx|gs|dsf|U"],
+["noi",3,"m","viaggiare","in treno per l'Italia","pe|yw|ekx|ym|yw|U"],
 ["i miei amici",5,"m","arrivare","in ritardo alla riunione","sp|iaw|te|g|d|N"],
 ["tu",1,"m","perdere","le chiavi di casa","spt|iasw|etc|gs|u|N"],
-["io",0,"m","comprare","il pane dal fornaio","sgp|iaf|teq|g|df|P"],
+["io",0,"m","comprare","il pane dal fornaio","sgp|iaf|teqx|g|df|P"],
 ["lui",2,"m","vendere","la sua vecchia macchina","|iawy||ymg|dpywu|P"],
 ["noi",3,"m","chiedere","aiuto al professore","pts|iawf|tec|g|dw|P"],
 ["loro",5,"m","rispondere","a tutte le domande","sp|iaf|te|gs|df|P"],
@@ -2011,22 +2043,22 @@ var CORES = [
 ["i turisti",5,"m","vedere","i monumenti della città","ep|iaw|e|gy|dpf|U"],
 ["io",0,"m","conoscere","molte persone interessanti","ep|iwy|kte|yg|dpyw|U"],
 ["tu",1,"m","sapere","tante cose sulla storia","o||tj||py|P"],
-["noi",3,"m","uscire","con gli amici","spb|isw|etkq|sg|ds|U"],
-["lei",2,"f","salire","le scale di corsa","spg|iaf|eqc|gs||U"],
+["noi",3,"m","uscire","con gli amici","spb|isw|etkqx|sg|ds|U"],
+["lei",2,"f","salire","le scale di corsa","spg|iaf|eqcx|gs||U"],
 ["voi",4,"m","tornare","a casa molto tardi","spb|is|teq|sg|ds|N"],
-["io",0,"m","aiutare","i miei genitori in cucina","spg|iasf|teqc|gs|dsf|P"],
+["io",0,"m","aiutare","i miei genitori in cucina","spg|iasf|teqcx|gs|dsf|P"],
 ["gli operai",5,"m","lavorare","in fabbrica","gs|d|te|dp|yw|U"],
 ["tu",1,"m","imparare","una lingua nuova","yq|y||ym|ypu|P"],
 ["la professoressa",2,"f","insegnare","matematica al liceo","dq|d|tj|dp|yp|U"],
 ["noi",3,"m","restare","a casa tutto il giorno","pbt|i|e|g|d|P"],
-["io",0,"m","pensare","al mio futuro","psqg|iasf|teq|gs|d|P"],
+["io",0,"m","pensare","al mio futuro","psqg|iasf|teqx|gs|d|P"],
 ["i miei cugini",5,"m","venire","a trovarci","pewb|iwy|tke|gy|dwpy|U"],
 ["tu",1,"m","mettere","le scarpe sbagliate","pt|ia|c|gs||N"],
 ["lui",2,"m","decidere","tutto all'ultimo momento","sp|iaw|te|gs|d|N"],
-["noi",3,"m","camminare","lungo il fiume","spgb|iasf|teq|gs|ds|U"],
-["le ragazze",5,"f","nuotare","in piscina","pwsb|iaw|teq|g|dwf|U"],
+["noi",3,"m","camminare","lungo il fiume","spgb|iasf|teqx|gs|ds|U"],
+["le ragazze",5,"f","nuotare","in piscina","pwsb|iaw|teqx|g|dwf|U"],
 ["io",0,"m","ricordare","i bei momenti insieme","ps|s|e|gs|m|P"],
-["voi",4,"m","portare","i bambini a scuola","sgp|iaf|te|g|dwf|P"],
+["voi",4,"m","portare","i bambini a scuola","sgp|iaf|tex|g|dwf|P"],
 ["mio fratello",2,"m","tenere","la stanza in disordine","sq|d|tec|||N"],
 ["io",0,"m","cercare","un nuovo lavoro","qm|dg|p|p|ypw|P"],
 ["tu",1,"m","amare","la musica classica","k||tj||u|U"],
@@ -2035,18 +2067,18 @@ var CORES = [
 ["io",0,"m","avere","molto lavoro da fare","qsm||tpq||dwpy|U"],
 ["tu",1,"m","essere","di buon umore","smp||tpe||d|P"],
 ["il treno",2,"m","arrivare","in anticipo","pt|iafs|eq|gs|df|U"],
-["noi",3,"m","fare","una lunga passeggiata","spbg|iasw|ekq|gs|dfsw|P"],
+["noi",3,"m","fare","una lunga passeggiata","spbg|iasw|ekqx|gs|dfsw|P"],
 ["i negozi",5,"m","aprire","molto presto","sg|ia|teq|g|dw|U"],
 ["lei",2,"f","partire","per un lungo viaggio","ye|iawy|n|ygm|dpywf|U"],
 ["voi",4,"m","finire","il progetto in tempo","s|iw|e|gy|dw|P"],
 ["io",0,"m","bere","troppo caffè","sqg|iasw|teq|gs||N"],
 ["mia zia",2,"f","vivere","da sola in campagna","dq|d|tj|d|yp|U"],
 ["noi",3,"m","sentire","la mancanza di casa","pqt|gd|tpq|p|p|U"],
-["i bambini",5,"m","dormire","con la luce accesa","spm|is|teq|zs|ds|U"],
+["i bambini",5,"m","dormire","con la luce accesa","spm|is|teqx|zs|ds|U"],
 ["tu",1,"m","pulire","la cucina dopo cena","sgp|is|teq|sg|ds|P"],
 ["lui",2,"m","studiare","ingegneria all'università","dq|d|tj|p|y|U"],
 ["le mie amiche",5,"f","arrivare","puntuali all'appuntamento","sp|ias|te|gs|ds|P"],
-["tu",1,"m","cantare","sotto la doccia","spgm|iaf|teq|g||U"],
+["tu",1,"m","cantare","sotto la doccia","spgm|iaf|teqx|g||U"],
 /* ajouts V8.10 */
 ["io",0,"m","trovare","un vecchio libro in soffitta","t|iaswf||gms|u|U"],
 ["Giulia",2,"f","trovare","una soluzione a tutto","s||te||pu|U"],
@@ -2090,10 +2122,212 @@ var MULTICORES = [
 ["i miei amici",5,"m","{0} al bar e {1} di tutto",["arrivare","parlare"],"sbw|is|et|s|ds|U"],
 ["Luca",2,"m","{0} un messaggio e {1} subito",["ricevere","rispondere"],"|iafs||g||U"]
 ];
+/* ===== Phrases libres : chacune a sa propre construction. « @ » = place du sujet, {verbe} = trou.
+   Sans « @ », le sujet est écrit dans la phrase. Ajouter à la FIN de chaque liste (les ratés utilisent le numéro). */
+var FRASI = {
+pres:[
+["noi",3,"m","Sbrigati, @ {essere} già in ritardo!"],["tu",1,"m","Perché @ non {rispondere} mai al telefono?"],
+["io",0,"m","Scusa, @ non {capire} questa parola."],["i negozi",5,"m","Scusi, a che ora {aprire} i negozi la domenica?"],
+["Luca",2,"m","Ecco @ che {arrivare} con i regali!"],["tu",1,"m","Se @ {avere} fame, c'è della pizza in frigo."],
+["voi",4,"m","Che lavoro @ {fare}?"],["io",0,"m","Mi dispiace, non posso uscire: @ {avere} troppo lavoro."],
+["mia sorella",2,"f","@ {parlare} tre lingue: italiano, francese e inglese."],["tu",1,"m","Ciao! Come @ {stare}?"],
+["il treno",2,"m","Attenzione: il treno per Napoli {partire} adesso dal binario cinque."],["i bambini",5,"m","Non fare rumore, @ {dormire}."],
+["io",0,"m","No, grazie, @ non {bere} caffè dopo cena."],["noi",3,"m","Aspettaci, @ {venire} con te!"],
+["tu",1,"m","@ {volere} un caffè o un tè?"],["Giulia",2,"f","@ non {potere} rispondere: è in riunione."],
+["voi",4,"m","Scusate, @ {sapere} dov'è la stazione?"],["noi",3,"m","@ {dovere} sbrigarci, il film comincia fra poco."],
+["il mio vicino",2,"m","@ {cantare} sempre quando è felice."],["io",0,"m","Quando piove, @ {restare} a casa a leggere."],
+["i miei nonni",5,"m","@ {vivere} ancora in campagna, con tre gatti."],["quel negozio",2,"m","@ {vendere} scarpe fatte a mano."],
+["quei ragazzi",5,"m","Chi sono quei ragazzi che {giocare} a calcio nel parco?"],["io",0,"m","Dove sono i miei occhiali? @ non li {trovare} più!"],
+["Paolo",2,"m","Perché @ {mettere} il cappotto con questo caldo?"],["voi",4,"m","E voi, a che ora {finire} di lavorare, di solito?"],
+["noi",3,"m","Il venerdì @ {mangiare} quasi sempre pesce."],["tu",1,"m","Di te mi fido: @ {dire} sempre la verità."],
+["io",0,"m","Pronto? @ {chiamare} per l'annuncio."],["voi",4,"m","Da quanto tempo @ {aspettare} l'autobus?"],
+["mio figlio",2,"m","@ {imparare} a nuotare: oggi è la sua terza lezione."],["loro",5,"m","Non li sopporto più: @ {credere} di sapere tutto."],
+["io",0,"m","Che bella sorpresa, @ ti {vedere} in gran forma!"],
+["tu",1,"m","@ {conoscere} un buon ristorante da queste parti?"],
+["voi",4,"m","@ {venire} al cinema con noi?"],
+["noi",3,"m","Allora, @ {andare} a piedi o in macchina?"],
+["mia madre",2,"f","@ {cucinare} meglio di tutti i ristoranti del quartiere."],
+["io",0,"m","Zitto, @ {sentire} un rumore strano."],
+["loro",5,"m","@ {cercare} una babysitter per il sabato sera."],
+["tu",1,"m","Quanto @ {studiare} al giorno, più o meno?"],
+["il museo",2,"m","@ {restare} aperto fino alle dieci."],
+["voi",4,"m","Ma è vero che @ {vivere} su una barca?"],
+["la signora del terzo piano",2,"f","@ {avere} un cane enorme."],
+["io",0,"m","Ciao mamma, @ ti {scrivere} dal treno."],
+["noi",3,"m","Purtroppo @ non {trovare} mai parcheggio in centro."],
+["Sara",2,"f","@ {prendere} sempre il gelato al limone."],
+["i miei figli",5,"m","@ non {mangiare} mai le verdure."],
+["tu",1,"m","Per favore, @ mi {dare} una mano?"]
+],
+prossimo:[
+["tu",1,"m","Dove @ {mettere} le chiavi, ieri sera? Non le trovo."],["io",0,"m","Scusa il ritardo, @ {perdere} il treno."],
+["voi",4,"m","@ {vedere} il film di ieri sera?"],["noi",3,"m","Siamo stanchi perché @ {camminare} tutto il pomeriggio."],
+["Marta",2,"f","Marta non c'è, {uscire} cinque minuti fa."],["tu",1,"m","Con chi @ {parlare} al telefono poco fa?"],
+["i ladri",5,"m","@ {entrare} dalla finestra mentre dormivamo."],["io",0,"m","Non ho più fame, @ {mangiare} troppo a pranzo."],
+["Luca",2,"m","Buone notizie: @ {trovare} finalmente un lavoro!"],["voi",4,"m","A che ora @ {arrivare} ieri sera?"],
+["noi",3,"m","@ {comprare} questa casa due anni fa."],["loro",5,"m","@ {partire} senza salutare nessuno, che maleducati!"],
+["io",0,"m","@ ti {scrivere} tre messaggi ieri, ma non hai risposto."],["la mia squadra",2,"f","Che delusione: ieri @ {perdere} tre a zero!"],
+["tu",1,"m","@ {chiamare} il medico, come ti avevo detto?"],["io",0,"m","Stamattina al mercato @ {incontrare} una vecchia amica."],
+["il postino",2,"m","@ {portare} un pacco per te un'ora fa."],["noi",3,"m","Abbiamo visitato Firenze e poi @ {prendere} il treno per Roma."],
+["mia figlia",2,"f","@ {imparare} a leggere l'anno scorso."],["voi",4,"m","Perché @ non mi {dire} niente prima?"],
+["io",0,"m","Finalmente @ {finire} il libro che mi hai regalato!"],["noi",3,"m","Appena @ {aprire} la porta, il gatto è scappato."],
+["tu",1,"m","Quante lettere @ {ricevere} la settimana scorsa?"],["i miei zii",5,"m","@ {vendere} la loro casa al mare il mese scorso."],
+["io",0,"m","Stanotte @ {dormire} solo tre ore, sono stanchissimo."],["qualcuno",2,"m","@ {bere} tutto il mio caffè! Chi è stato?"],
+["noi",3,"m","Era tardi, così @ {decidere} di tornare a casa."],["la professoressa",2,"f","Che fortuna, ieri @ non ci {dare} compiti!"],
+["tu",1,"m","Non ci credo, @ {pulire} tutta la casa in un'ora!"],["io",0,"m","@ {conoscere} mia moglie a una festa, dieci anni fa."],
+["Anna",2,"f","@ {venire} a trovarmi domenica scorsa."],["voi",4,"m","@ {sentire} quel rumore? Che cos'era?"],
+["tu",1,"m","Com'è andato l'esame? @ {capire} tutte le domande?"],
+["io",0,"m","Non ci crederai: @ {vedere} un orso in montagna!"],
+["noi",3,"m","Ci siamo persi e @ {chiedere} la strada a un vigile."],
+["Sofia",2,"f","@ non {volere} il dolce: era piena."],
+["voi",4,"m","Complimenti, @ {cantare} benissimo!"],
+["loro",5,"m","@ {restare} senza benzina in autostrada, poverini."],
+["io",0,"m","Perché ridi? Che cosa @ {dire}?"],
+["il gatto",2,"m","Guarda che disastro: @ {mangiare} tutto il pesce!"]
+],
+imperf:[
+["noi",3,"m","Mentre @ {guardare} la televisione, è andata via la luce."],["io",0,"m","@ {dormire} quando è suonato il telefono."],
+["mio nonno",2,"m","Quando ero piccolo, @ mi {portare} sempre allo stadio."],["il cielo",2,"m","Che giornata! @ {essere} azzurro e non c'era una nuvola."],
+["tu",1,"m","Che cosa @ {fare} quando ti ho chiamato?"],["io",0,"m","Non sono venuto alla festa perché @ {avere} mal di testa."],
+["loro",5,"m","Mentre @ {aspettare} il treno, ha cominciato a nevicare."],["la casa",2,"f","La casa dei nonni {avere} un giardino enorme, ma l'hanno venduta."],
+["mia madre",2,"f","Quando eravamo piccoli, @ ci {leggere} una favola prima di dormire."],["voi",4,"m","@ {sapere} già tutto, ma non avete detto niente."],
+["noi",3,"m","Da bambini @ {giocare} per strada fino a tardi."],["io",0,"m","@ {volere} chiamarti, ma si è scaricato il telefono."],
+["Paolo",2,"m","@ {camminare} nel parco quando ha incontrato Giulia."],["le strade",5,"f","Erano le due di notte e @ {essere} deserte."],
+["tu",1,"m","Prima @ {parlare} sempre troppo, adesso ascolti di più."],["i miei genitori",5,"m","@ {vivere} in Germania quando si sono conosciuti."],
+["io",0,"m","Al liceo @ {studiare} poco, ma avevo buoni voti."],["un uomo",2,"m","@ {cantare} in piazza e tutti ascoltavano."],
+["noi",3,"m","@ non {potere} uscire perché pioveva troppo."],["voi",4,"m","Non avete sentito il telefono: @ {dormire}?"],
+["Marta",2,"f","@ {avere} solo vent'anni quando è partita per Londra."],["i treni",5,"m","Che pazienza! A quell'epoca @ {arrivare} sempre in ritardo."],
+["io",0,"m","Mentre @ {salire} le scale, ho sentito un grido."],["tu",1,"m","Ti ricordi quando @ {cucinare} le lasagne ogni domenica?"],
+["il mio vecchio gatto",2,"m","Mi manca tanto: @ {dormire} sempre sul mio letto."],["loro",5,"m","@ {dovere} partire alle otto, ma il volo è stato cancellato."],
+["noi",3,"m","Che bei ricordi: al mare @ {mangiare} il gelato tutti i giorni!"],["la signora Rossi",2,"f","Prima di trasferirsi, @ {conoscere} tutti nel quartiere."],
+["io",0,"m","@ {stare} per uscire quando sei arrivato."],["voi",4,"m","@ {lavorare} ancora quando sono passato in ufficio?"],
+["Luca",2,"m","@ {credere} di avere ragione, invece si sbagliava."],["noi",3,"m","Ti abbiamo visto mentre @ {tornare} dal lavoro."],
+["io",0,"m","Da piccolo @ {avere} paura del buio."],
+["noi",3,"m","@ {essere} così stanchi che siamo andati subito a letto."],
+["tu",1,"m","Non ti ho disturbato perché @ {lavorare}."],
+["loro",5,"m","Quando li ho conosciuti, @ {vivere} ancora con i genitori."],
+["Giulia",2,"f","@ {leggere} tranquilla sul divano quando è entrato il cane."],
+["la gente",2,"f","Il bar era pieno, @ {parlare} e nessuno ascoltava la musica."],
+["io",0,"m","@ {cercare} le chiavi dappertutto, e invece erano in tasca!"],
+["voi",4,"m","@ {mettere} sempre la stessa maglietta, da ragazzi."],
+["mio padre",2,"m","@ {tornare} tardi dal lavoro e noi lo aspettavamo svegli."],
+["noi",3,"m","La sera @ {uscire} quasi sempre, quando eravamo studenti."],
+["i bambini",5,"m","Nevicava e @ {guardare} fuori dalla finestra."],
+["tu",1,"m","@ {pensare} davvero di partire senza dirmi niente?"],
+["il mio professore",2,"m","@ {dire} sempre: «Chi dorme non piglia pesci»."],
+["io",0,"m","Ieri alle otto @ {fare} ancora la doccia."],
+["le nostre vicine",5,"f","@ {venire} spesso a bere il caffè da noi, prima di trasferirsi."],
+["noi",3,"m","Mentre tu cucinavi, @ {pulire} il salotto."]
+],
+remoto:[
+["Cristoforo Colombo",2,"m","@ {arrivare} in America nel 1492."],["Dante",2,"m","@ {scrivere} la Divina Commedia in esilio."],
+["il re",2,"m","C'era una volta un re. Un giorno @ {chiamare} i suoi tre figli."],["Leonardo da Vinci",2,"m","@ {vivere} a lungo a Milano."],
+["io",0,"m","Aprii la finestra e @ {vedere} il mare per la prima volta."],["Giuseppe Verdi",2,"m","@ {avere} un grande successo con il Nabucco."],
+["i soldati",5,"m","Dopo la guerra, @ {tornare} a casa a piedi."],["la principessa",2,"f","@ {mettere} l'anello e diventò invisibile."],
+["noi",3,"m","Avevamo paura e quella notte @ non {dormire}."],["Cappuccetto Rosso",2,"f","@ {dire}: «Nonna, che occhi grandi hai!»"],
+["i Romani",5,"m","@ {portare} l'acqua in città con gli acquedotti."],["il mio bisnonno",2,"m","@ {partire} per l'Argentina nel 1910."],
+["il principe",2,"m","@ {entrare} nel castello e vide la bella addormentata."],["gli italiani",5,"m","Nel 1946 @ {dire} addio alla monarchia."],
+["tu",1,"m","Quel giorno @ {prendere} il treno e non tornasti più."],["mia nonna",2,"f","Durante la guerra @ {perdere} tutto quello che aveva."],
+["io",0,"m","Quando @ {sentire} la notizia, rimasi senza parole."],["loro",5,"m","Si sposarono e @ {vivere} felici e contenti."],
+["i miei nonni",5,"m","@ {comprare} questa casa nel 1952."],["Galileo",2,"m","@ {guardare} la luna con il telescopio e capì molte cose."],
+["il pescatore",2,"m","@ {tenere} il segreto fino alla morte."],["nessuno",2,"m","Bussammo a lungo, ma @ {aprire} la porta."],
+["il pubblico",2,"m","@ {restare} in silenzio per un minuto, poi applaudì."],["voi",4,"m","Fu allora che @ {capire} la verità."],
+["Michelangelo",2,"m","@ {finire} la volta della Cappella Sistina nel 1512."],["la maestra",2,"f","@ mi {chiedere} il nome, ma io non risposi."],
+["il contadino",2,"m","@ {vendere} la mucca per tre monete."],["io",0,"m","@ {venire} al mondo durante un temporale, così diceva mia madre."],
+["i viaggiatori",5,"m","@ {bere} l'acqua della fonte e ripartirono."],["Pinocchio",2,"m","@ {andare} nel Paese dei Balocchi con Lucignolo."],
+["un lungo silenzio",2,"m","Poi ci {essere} un lungo silenzio."],["la strega",2,"f","@ {dare} una mela avvelenata a Biancaneve."],
+["il drago",2,"m","@ {aprire} la bocca e uscì una grande fiamma."],
+["la regina",2,"f","@ {chiedere} allo specchio: «Chi è la più bella del reame?»"],
+["noi",3,"m","Camminammo tutta la notte e all'alba @ {arrivare} al villaggio."],
+["gli invitati",5,"m","@ {mangiare}, ballarono e cantarono fino all'alba."],
+["Ulisse",2,"m","@ {viaggiare} per dieci anni prima di tornare a Itaca."],
+["io",0,"m","Lo guardai negli occhi e @ {capire} tutto."],
+["la nave",2,"f","@ {partire} all'alba e non tornò mai."],
+["Romolo",2,"m","Secondo la leggenda, @ {essere} il primo re di Roma."]
+],
+fut:[
+["noi",3,"m","Se domani farà bel tempo, @ {andare} in spiaggia."],["io",0,"m","Quando avrò tempo, @ {leggere} tutti quei libri."],
+["tu",1,"m","Un giorno @ {capire} perché l'ho fatto."],["Giulia",2,"f","Da grande @ {fare} la veterinaria."],
+["voi",4,"m","Chissà se @ {trovare} parcheggio sabato prossimo."],["le macchine",5,"f","Nel 2050 @ {andare} tutte senza benzina."],
+["io",0,"m","Te lo prometto: @ non {dire} niente a nessuno."],["noi",3,"m","Appena arriveremo in albergo, @ vi {chiamare}."],
+["tu",1,"m","Se continuerai così, @ {perdere} tutti gli amici."],["mio fratello",2,"m","Fra sei mesi @ {finire} l'università."],
+["i bambini",5,"m","Con questa pioggia, domani @ {restare} a casa."],["io",0,"m","Non preoccuparti, domenica prossima ti {aiutare} io con il trasloco."],
+["voi",4,"m","Quando vedrete il Colosseo, @ {rimanere} senza parole."],["noi",3,"m","Finalmente! Fra un mese @ {essere} in vacanza."],
+["tu",1,"m","Che cosa @ {fare} quando andrai in pensione?"],["Paolo",2,"m","Se vincerà alla lotteria, @ {comprare} una barca."],
+["loro",5,"m","Sta' tranquillo, vedrai che @ {venire}."],["io",0,"m","Dopo l'esame della settimana prossima @ {dormire} per due giorni!"],
+["la nonna",2,"f","Domenica prossima @ ci {insegnare} a fare la pasta."],["voi",4,"m","Se non partirete subito, @ {arrivare} in ritardo."],
+["noi",3,"m","Stasera siamo stanchi, ma sabato prossimo @ {uscire} di sicuro."],["tu",1,"m","Quando sarai a Napoli, @ {mangiare} la vera pizza."],
+["i negozi",5,"m","Lunedì prossimo @ {essere} chiusi per la festa."],["io",0,"m","Un giorno anch'io {avere} una casa al mare, vedrai."],
+["questa città",2,"f","Come {essere} questa città fra cent'anni?"],["loro",5,"m","Quando torneranno dal viaggio, @ ci {dare} le foto."],
+["Marta",2,"f","Marta ha promesso che fra qualche giorno ti {scrivere}."],["noi",3,"m","Se perderemo questo autobus, @ {dovere} tornare a piedi."],
+["tu",1,"m","Quando assaggerai questa torta, ne {volere} subito un'altra fetta!"],["voi",4,"m","Al mare @ {nuotare} tutti i giorni, vedrete!"],
+["gli alberi",5,"m","In autunno @ {perdere} di nuovo le foglie."],["io",0,"m","Chi lo sa dove {lavorare} io fra dieci anni!"],
+["io",0,"m","Non adesso: @ ti {rispondere} più tardi, promesso."],
+["noi",3,"m","Se ci inviterete, @ {portare} il dolce."],
+["tu",1,"m","Fra un mese @ {parlare} italiano come un romano!"],
+["la mostra",2,"f","@ {aprire} al pubblico il mese prossimo."],
+["voi",4,"m","Dove @ {dormire} quando sarete a Venezia?"],
+["loro",5,"m","Adesso si lamentano, ma quando saranno grandi @ {capire}."],
+["mio figlio",2,"m","Chissà che lavoro {fare} mio figlio da grande."],
+["io",0,"m","Dal primo gennaio @ {bere} solo acqua, lo giuro!"]
+],
+cong:[
+["tu",1,"m","Voglio che @ mi {dire} la verità."],["voi",4,"m","Spero che @ {stare} bene."],
+["Marco",2,"m","Secondo me ti sbagli: credo che @ {avere} ragione."],["i bambini",5,"m","Parla piano, prima che @ {aprire} gli occhi."],
+["noi",3,"m","Il capo vuole che @ {lavorare} anche sabato."],["Anna",2,"f","Non penso che @ {sapere} nuotare."],
+["tu",1,"m","Ti do le chiavi affinché @ {potere} entrare."],["loro",5,"m","Benché @ {essere} ricchi, vivono in una casa piccola."],
+["tu",1,"m","Ti presto la macchina, purché @ {tornare} prima di mezzanotte."],["io",0,"m","Mia madre preferisce che @ {prendere} il treno."],
+["io",0,"m","È la persona più gentile che @ {conoscere}."],["voi",4,"m","Sbrigatevi, ho paura che @ {perdere} l'aereo."],
+["Luca",2,"m","Dubito che @ {finire} in tempo."],["noi",3,"m","È mezzanotte, è ora che @ {andare} a casa."],
+["qualcuno",2,"m","Cerco qualcuno che {parlare} bene il cinese."],["i tuoi genitori",5,"m","Sono contento che @ {venire} a cena."],
+["tu",1,"m","Qualunque cosa @ {fare}, io ti aiuterò."],["la nonna",2,"f","Non telefonare adesso, può darsi che @ {dormire}."],
+["voi",4,"m","Non voglio che @ {mettere} i piedi sul divano!"],["Giulia",2,"f","Immagino che @ {essere} stanca dopo il viaggio."],
+["noi",3,"m","Vuoi che @ ti {aspettare}?"],["loro",5,"m","Mi sembra strano che @ non {rispondere} al telefono."],
+["l'unica persona",2,"f","Sei l'unica persona che mi {capire} davvero."],["il treno",2,"m","Corri, temo che @ {partire} senza di noi!"],
+["io",0,"m","Il medico vuole che @ {bere} più acqua."],["voi",4,"m","Basta che @ {chiedere} e io arrivo."],
+["Paolo",2,"m","Nonostante @ {studiare} molto, i suoi voti sono bassi."],["nessuno",2,"m","Esci senza che @ ti {vedere}."],
+["i vicini",5,"m","Si dice che @ {vendere} la casa."],["io",0,"m","Che cosa vuoi che @ ti {portare} dall'Italia?"],
+["voi",4,"m","Peccato che @ non {potere} restare!"],["mia figlia",2,"f","Lascio la luce accesa perché @ non {avere} paura del buio."],
+["tu",1,"m","Non è possibile che @ {avere} già fame!"],
+["noi",3,"m","Prima che @ {uscire}, chiudi le finestre."],
+["voi",4,"m","Mi fa piacere che @ {imparare} l'italiano."],
+["Marta",2,"f","Incrocio le dita: spero che @ {trovare} presto un lavoro."],
+["chiunque",2,"m","Chiunque {volere} partecipare può scriverci."],
+["i ragazzi",5,"m","Non credo che @ {dire} la verità."],
+["io",0,"m","Non importa quanto @ {dormire}, sono sempre stanco."],
+["tu",1,"m","Ti spiego tutto, a condizione che @ mi {ascoltare}."]
+],
+congimp:[
+["io",0,"m","Se @ {avere} più tempo, imparerei il giapponese."],["tu",1,"m","Se @ {studiare} di più, avresti voti migliori."],
+["noi",3,"m","Se @ {vivere} al mare, nuoteremmo tutti i giorni."],["loro",5,"m","Sarebbe bello se @ {venire} a trovarci."],
+["io",0,"m","Mia madre voleva che @ {fare} il medico."],["voi",4,"m","Che sorpresa, pensavo che @ {essere} già a casa!"],
+["Luca",2,"m","Se @ {sapere} cucinare, vivrebbe da solo."],["tu",1,"m","Vorrei che @ mi {ascoltare}, qualche volta."],
+["i bambini",5,"m","Avevo paura che @ {perdere} la strada."],["noi",3,"m","Il professore voleva che @ {leggere} ad alta voce."],
+["nessuno",2,"m","Parlavano piano affinché @ li {sentire}."],["Anna",2,"f","Magari @ {dire} di sì!"],
+["io",0,"m","Se @ {potere}, partirei domani stesso."],["voi",4,"m","Se @ {prendere} il treno, arrivereste prima."],
+["il nonno",2,"m","Benché @ {essere} stanco, ci raccontò una storia."],["tu",1,"m","Complimenti! Non sapevo che @ {parlare} russo."],
+["un ristorante",2,"m","Cercavamo un ristorante che {restare} aperto fino a tardi."],["noi",3,"m","Sarebbe meglio se @ {partire} prima del traffico."],
+["Giulia",2,"f","Speravo che @ mi {rispondere} subito."],["voi",4,"m","Se @ {bere} meno caffè, dormireste meglio."],
+["io",0,"m","I miei volevano che @ {finire} gli studi."],["tutti",5,"m","Se @ {aiutare} un po', finiremmo prima."],
+["tu",1,"m","Fai finta di niente, come se @ non lo {sapere}!"],["Marco",2,"m","Credevamo che @ {arrivare} in aereo."],
+["noi",3,"m","E se stasera @ {mangiare} fuori?"],["i suoi genitori",5,"m","Uscimmo prima che @ {tornare}."],
+["la gente",2,"f","Se @ {camminare} di più, starebbe meglio."],["tu",1,"m","Se @ {vedere} questa casa, te ne innamoreresti."],
+["voi",4,"m","Perché siete rimasti al buio? Bastava che @ {chiedere}!"],["il gatto",2,"m","Lasciai la porta aperta affinché @ {potere} uscire."],
+["io",0,"m","Paolo mi guardava come se @ {essere} un fantasma."],["loro",5,"m","Era tardi e speravamo che @ {dormire}."],
+["io",0,"m","Che cosa diresti se @ {vendere} tutto e partissi?"],
+["tu",1,"m","Sarei felice se @ {restare} con noi."],
+["voi",4,"m","Se @ {uscire} adesso, trovereste ancora posto."],
+["loro",5,"m","Non volevo che @ mi {vedere} piangere."],
+["la macchina",2,"f","Faceva così freddo che temevo che @ non {partire}."],
+["noi",3,"m","Se @ non {dovere} lavorare, verremmo volentieri."],
+["Paolo",2,"m","Se @ {giocare} a tennis come cucina, vincerebbe sempre!"],
+["tu",1,"m","Avrei preferito che @ me lo {dire} prima."]
+]
+};
 
 var IT_ORDER=["pres","prossimo","imperf","remoto","fut","cong","congimp"];
 var IT_LABEL={pres:"Presente",prossimo:"Passato prossimo",imperf:"Imperfetto",remoto:"Passato remoto",fut:"Futuro",cong:"Congiuntivo",congimp:"Cong. imperfetto"};
-var IT_NOTE={pres:"Presente: azione abituale o in corso.",prossimo:"Passato prossimo: ausiliare (avere/essere) + participio. Con essere, accordo col soggetto.",imperf:"Imperfetto: descrizione o abitudine nel passato.",remoto:"Passato remoto: azione passata e conclusa (racconto).",fut:"Futuro semplice: azione futura.",cong:"Congiuntivo presente: dopo bisogna che, è possibile che, è un peccato che…",congimp:"Congiuntivo imperfetto: dopo un verbo al passato (bisognava che…) o « sarebbe meglio che… »."};
+var IT_NOTE={pres:"Presente: azione abituale o in corso.",prossimo:"Passato prossimo: ausiliare (avere/essere) + participio. Con essere, accordo col soggetto.",imperf:"Imperfetto: descrizione o abitudine nel passato.",remoto:"Passato remoto: azione passata e conclusa (racconto).",fut:"Futuro semplice: azione futura.",cong:"Congiuntivo presente: dopo un'opinione, un desiderio o un dubbio (credo che, voglio che, bisogna che…) e dopo benché, purché, prima che…",congimp:"Congiuntivo imperfetto: dopo un verbo al passato (volevo che, bisognava che…) o dopo se per un'ipotesi (se avessi tempo…)."};
 var VERB_BY_INF={}; IT_VERBS.forEach(function(v){ VERB_BY_INF[v.inf]=v; });
 function rand(a){ return Math.floor(Math.random()*a.length); }
 function escx(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
@@ -2102,12 +2336,29 @@ function escx(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").re
 function isCong(gp){ return gp==="cong"||gp==="congimp"; }
 function ctxCodes(c,gp){
   var p=c[5].split("|");
-  if(!isCong(gp)) return p[IT_ORDER.indexOf(gp)]||"";
-  var codes=MOOD[p[5]]||"";
-  return (c[0]==="io"||c[0]==="noi")?codes.replace("s",""):codes;   // « Sembra che io / noi… » sonne faux
+  return isCong(gp)?(MOOD[p[5]]||""):(p[IT_ORDER.indexOf(gp)]||"");
 }
-function ctxText(gp,code,i,g){
-  return CTX[gp][code].replace("{o}",i>2?(g==="f"?"e":"i"):(g==="f"?"a":"o")).replace("{e}",i>2?"i":"e");
+/* Formulations possibles d'un repère pour ce sujet : [numéro dans la liste, texte] */
+function variants(gp,code,who,kind){
+  var out=[];
+  (CTX[gp][code]||[]).forEach(function(t,k){
+    if(t.slice(0,2)==="!!"){ if(who==="io"||who==="noi") return; t=t.slice(2); }
+    else if(t.charAt(0)==="!"){ if(who==="io") return; t=t.slice(1); }
+    if(t.indexOf("Paolo")>=0&&who==="Paolo") return;
+    if(kind==="m"&&t.indexOf("@")>=0) return;                   // phrases entières : un seul trou
+    out.push([k,t]);
+  });
+  return out;
+}
+function agree(t,i,g){ return t.replace("{o}",i>2?(g==="f"?"e":"i"):(g==="f"?"a":"o")).replace("{e}",i>2?"i":"e"); }
+function lowFirst(t){ return t.charAt(0).toLowerCase()+t.slice(1); }
+/* Places possibles du repère : "" au début, "m" après le verbe, "f" à la fin */
+function places(kind,gp,code,text,compl){
+  if(kind==="m"||isCong(gp)||text.indexOf("@")>=0||text.slice(-1)===",") return [""];
+  var a=[""];
+  if((MID_OK[gp]||"").indexOf(code)>=0) a.push("m");
+  if((END_OK[gp]||"").indexOf(code)>=0&&!NO_END.test(compl)) a.push("f");
+  return a;
 }
 var PRONOUN=/^(io|tu|lui|lei|noi|voi|loro)$/;
 /* Le pronom est facultatif, sauf quand la forme verbale ne dit pas de qui on parle :
@@ -2129,33 +2380,54 @@ function blankData(inf,gp,who,i,g){
   else { accepts=v[gp][i].split("/"); answer=accepts[0]; if(gp==="remoto"){ cross=pf.accepts; crossGp="prossimo"; } }
   return {inf:inf,person:i,answer:answer,accepts:accepts,cross:cross,crossGp:crossGp};
 }
+function makeItem(id,gp,tpl,who,i,g,verbs){
+  return { id:id, gp:gp, tpl:tpl, who:who, drop:canDrop(who,gp,i), note:IT_NOTE[gp],
+    start:tpl.replace(/[(){}@#]/g," ").trim().split(/[\s,]+/).slice(0,2).join(" ").toLowerCase(),
+    blanks:verbs.map(function(inf){ return blankData(inf,gp,who,i,g); }) };
+}
+/* code : lettre du repère + numéro de la formulation + place, par exemple "s2m" */
 function buildItem(kind,gp,idx,code){
   if(IT_ORDER.indexOf(gp)<0) return null;
-  var c=(kind==="m"?MULTICORES:CORES)[idx]; if(!c) return null;
+  var c;
+  if(kind==="f"){
+    c=FRASI[gp][idx]; if(!c) return null;
+    var verbs=[], tpl=c[3].replace(/\{([a-z]+)\}/g,function(_,inf){ verbs.push(inf); return "{"+(verbs.length-1)+"}"; });
+    return makeItem("f|"+gp+"|"+idx+"|a",gp,tpl,c[0],c[1],c[2],verbs);
+  }
+  c=(kind==="m"?MULTICORES:CORES)[idx]; if(!c) return null;
   var codes=ctxCodes(c,gp); if(!codes) return null;
-  if(!code||codes.indexOf(code)<0) code=codes.charAt(0);
-  var who=c[0],i=c[1],g=c[2],verbs=(kind==="m")?c[4]:[c[3]];
-  return {
-    id:kind+"|"+gp+"|"+idx+"|"+code, gp:gp,
-    head:ctxText(gp,code,i,g)+(isCong(gp)?" che":""), who:who, drop:canDrop(who,gp,i),
-    tail:((kind==="m")?c[3]:"{0} "+c[4])+".",
-    blanks:verbs.map(function(inf){ return blankData(inf,gp,who,i,g); }), note:IT_NOTE[gp]
-  };
+  var m=/^([a-z])(\d*)([mf]?)$/.exec(code||"")||["","","",""], letter=codes.indexOf(m[1])>=0&&m[1]?m[1]:codes.charAt(0);
+  var vs=variants(gp,letter,c[0],kind), n=0;
+  if(!vs.length){ letter=codes.charAt(codes.length-1); vs=variants(gp,letter,c[0],kind); if(!vs.length) return null; }
+  vs.forEach(function(v,k){ if(String(v[0])===m[2]) n=k; });
+  var text=agree(vs[n][1],c[1],c[2]), compl=(kind==="m")?"":c[4], body=(kind==="m")?c[3]:"{0} "+compl;
+  var place=places(kind,gp,letter,text,compl).indexOf(m[3])>=0?m[3]:"", tp;
+  if(text.indexOf("@")>=0) tp=text.replace("#",compl)+".";
+  else if(place==="m") tp="@ {0} "+lowFirst(text)+" "+compl+".";
+  else if(place==="f") tp="@ {0} "+compl+" "+lowFirst(text)+".";
+  else tp=text+(isCong(gp)?" che":"")+" @ "+body+".";
+  return makeItem(kind+"|"+gp+"|"+idx+"|"+letter+vs[n][0]+place,gp,tp,c[0],c[1],c[2],(kind==="m")?c[4]:[c[3]]);
 }
 var POOL={};   // pour chaque temps : lignes utilisables
 IT_ORDER.forEach(function(gp){
   var ok=function(list){ var a=[]; list.forEach(function(c,k){ if(ctxCodes(c,gp)) a.push(k); }); return a; };
   POOL[gp]={ s:ok(CORES), m:ok(MULTICORES) };
 });
+/* 60 % de phrases libres, 12 % à plusieurs trous, le reste construit à partir des repères,
+   le plus souvent placés ailleurs qu'au début (sinon toutes les phrases commencent de la même façon). */
 function genItem(gp){
-  var kind=(Math.random()<0.2&&POOL[gp].m.length)?"m":"s", ids=POOL[gp][kind], idx=ids[rand(ids)];
-  var codes=ctxCodes((kind==="m"?MULTICORES:CORES)[idx],gp);
-  return buildItem(kind,gp,idx,codes.charAt(rand(codes)));
+  var r=Math.random(); if(r<0.6) return buildItem("f",gp,rand(FRASI[gp]));
+  var kind=(r<0.72&&POOL[gp].m.length)?"m":"s", ids=POOL[gp][kind], idx=ids[rand(ids)], c=(kind==="m"?MULTICORES:CORES)[idx], first=[], other=[];
+  ctxCodes(c,gp).split("").forEach(function(x){ variants(gp,x,c[0],kind).forEach(function(v){
+    places(kind,gp,x,v[1],kind==="m"?"":c[4]).forEach(function(p){ (p||v[1].charAt(0)==="@"||/^(Mentre|Quando) @/.test(v[1])?other:first).push(x+v[0]+p); });
+  }); });
+  var list=(other.length&&(!first.length||Math.random()<0.7))?other:first;
+  return buildItem(kind,gp,idx,list[rand(list)]);
 }
-/* Accepte aussi les identifiants des versions précédentes (contexte numéroté) : on garde la phrase et le temps. */
+/* Accepte aussi les identifiants des versions précédentes : on garde la phrase et le temps. */
 function rebuildById(id){
-  var p=String(id).split("|"); if(p[0]!=="s"&&p[0]!=="m") return null;
-  var it=buildItem(p[0],p[1],+p[2],/^[a-z]$/.test(p[3]||"")?p[3]:"");
+  var p=String(id).split("|"); if(p[0]!=="s"&&p[0]!=="m"&&p[0]!=="f") return null;
+  var it=buildItem(p[0],p[1],+p[2],p[3]||"");
   if(it) it.id=id;
   return it;
 }
@@ -2264,7 +2536,15 @@ function saveMissed(){ if(window.exSaveMissed) window.exSaveMissed(Array.from(mi
 function selArray(){ return IT_ORDER.filter(function(k){ return !!selSet[k]; }); }
 function activeTenses(){ var a=(selMode==="all")?IT_ORDER:selArray(); return a.length?a:IT_ORDER; }
 function missedIn(gps){ return Array.from(missed).filter(function(id){ return gps.indexOf(id.split("|")[1])>=0; }); }
-function pushRecent(id){ recent.push(id); if(recent.length>60) recent.shift(); }
+var recentStart=[],recentTopic=[];
+function topicOf(q){ return q.id.split("|").filter(function(_,k){ return k===0||k===2||(k===1&&q.id.charAt(0)==="f"); }).join("|"); }
+/* tries : après beaucoup d'essais (petites sélections), on n'exige plus que l'essentiel */
+function tooClose(q,tries){
+  if(q.id===lastId) return true;
+  if(tries<60&&((q.id.charAt(0)==="f"?recent.slice(-40):recent).indexOf(q.id)!==-1||recentTopic.slice(-18).indexOf(topicOf(q))!==-1)) return true;
+  return tries<40&&recentStart.slice(-8).indexOf(q.start)!==-1;
+}
+function pushRecent(q){ recent.push(q.id); if(recent.length>60) recent.shift(); recentStart.push(q.start); if(recentStart.length>8) recentStart.shift(); recentTopic.push(topicOf(q)); if(recentTopic.length>18) recentTopic.shift(); }
 
 /* ---------- Clavier du téléphone ----------
    Il se ferme dès que le champ actif disparaît. On passe donc le relais à un champ invisible (#kbkeep)
@@ -2290,16 +2570,21 @@ function newQuestion(keep){
     var it=null,guard=0; do{ it=rebuildById(ids[rand(ids)]); guard++; }while(ids.length>1&&it.id===lastId&&guard<20);
     cur=it;
   } else {
-    var gps=activeTenses(), q, g2=0; do{ q=genItem(gps[rand(gps)]); g2++; }while(recent.indexOf(q.id)!==-1&&g2<60);
-    cur=q; pushRecent(q.id);
+    var gps=activeTenses(), q, g2=0; do{ q=genItem(gps[rand(gps)]); g2++; }while(tooClose(q,g2)&&g2<80);
+    cur=q; pushRecent(q);
   }
   emptyRev=false; answered=false; lastId=cur.id; render(keep);
 }
-function subjectHtml(){ return "<span class='nw"+(cur.drop?" subj'>("+cur.who+")":"'>"+escx(cur.who))+"</span>"; }
+function capFirst(t){ return t.charAt(0).toUpperCase()+t.slice(1); }
+/* Remplace « @ » par le sujet, avec une majuscule en début de phrase */
+function putSubject(tpl,show){
+  return tpl.replace("@",function(_,at){ return show(/(^|[.?!]\s+)$/.test(tpl.slice(0,at))?capFirst(cur.who):cur.who); });
+}
 function sentenceHtml(blankHtml){
-  return escx(cur.head)+" "+subjectHtml()+" "+escx(cur.tail).replace(/\{(\d+)\}/g,function(_,k){
-    var inf=" <span class='inf'>("+cur.blanks[+k].inf+")</span>";
-    return answered?blankHtml(+k)+inf:"<span class='nw'>"+blankHtml(+k)+inf+"</span>"; });
+  return putSubject(escx(cur.tpl),function(w){ return "<span class='nw"+(cur.drop?" subj'>("+w+")":"'>"+escx(w))+"</span>"; })
+    .replace(/\{(\d+)\}/g,function(_,k){
+      var inf=" <span class='inf'>("+cur.blanks[+k].inf+")</span>";
+      return answered?blankHtml(+k)+inf:"<span class='nw'>"+blankHtml(+k)+inf+"</span>"; });
 }
 function setCard(cls){ var c=$("card"); c.classList.remove("good","bad","near"); if(cls) c.classList.add(cls); }
 function setFeedback(html){ $("feedback").innerHTML=html||""; }
@@ -2357,7 +2642,7 @@ function finish(values,keep){
 }
 /* Haut-parleur : lit la phrase juste, sans le sujet entre parenthèses ni les infinitifs. */
 function spokenSentence(forms){
-  return (cur.head+(cur.drop?"":" "+cur.who)+" "+cur.tail).replace(/\{(\d+)\}/g,function(_,k){ return forms[+k]; });
+  return capFirst(putSubject(cur.tpl,function(w){ return cur.drop?"":w; }).replace(/\{(\d+)\}/g,function(_,k){ return forms[+k]; }).replace(/\s+/g," ").trim());
 }
 function addSpeaker(forms){
   if(!("speechSynthesis" in window)) return;

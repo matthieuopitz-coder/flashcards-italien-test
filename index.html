@@ -296,6 +296,9 @@
   #exroot .sentence { display:flow-root; min-height:108px; margin:0 0 12px; font-size:19px; line-height:36px; text-align:left; color:var(--ink); }
   #exroot .sentence .inf { color:#7c8794; font-style:italic; font-size:15px; }
   #exroot .sentence .nw { white-space:nowrap; }
+  #exroot .sentence u { text-decoration-thickness:2px; text-underline-offset:4px; text-decoration-color:#7c8794; }
+  #exroot .ex-cons:empty { display:none; }
+  #exroot .ex-cons { margin:-2px 0 4px; font-size:12.5px; color:#5c6875; }
   #exroot .sentence .subj { color:#55616f; }
   #exroot .sentence .empty { padding-top:18px; font-size:16px; line-height:1.5; color:#55616f; }
   #exroot .blank-input { font:inherit; font-size:18px; line-height:26px; height:30px; text-align:center; font-weight:700; color:var(--ink); border:none; border-bottom:2.5px solid #b3bfca; border-radius:0; background:transparent; width:132px; padding:0 4px; outline:none; }
@@ -337,6 +340,11 @@
   #exroot .rap-table .on { background:var(--soft); border-color:var(--primary); font-weight:700; color:var(--ink); }
   #exroot .rap-table thead .on { border-top-width:2px; border-radius:10px 10px 0 0; }
   #exroot .rap-table .last td.on { border-bottom-width:2px; border-radius:0 0 10px 10px; }
+  #exroot .rap-table.pron { font-size:13.5px; }
+  #exroot .rap-table.pron th[scope=row] { width:52px; font-size:12.5px; }
+  #exroot .rap-table.pron .row-on th[scope=row], #exroot .rap-table.pron .row-on td { color:var(--ink); font-weight:700; background:#f2f5f8; }
+  #exroot .rap-table.pron td.hit { background:var(--primary); color:#fff; border-radius:6px; }
+  #exroot .ex-rbody .rap-key { padding:8px 11px; border-radius:10px; background:var(--soft); }
   #exroot .rap-table.aux { margin-top:12px; border-top:1px solid #eef1f4; }
 
   .testbadge { display:inline-block; vertical-align:middle; margin-left:6px; padding:2px 8px; border-radius:8px; background:#E08A1E; color:#fff; font-size:12px; font-weight:700; letter-spacing:.5px; }
@@ -384,7 +392,7 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
 const APP_URL = window.location.origin + window.location.pathname;
-const VERSION = "V8.19";
+const VERSION = "V8.20";
 
 // Mode aperçu (test) : ?preview=itfr (italien), ?preview=frit (français), ?preview=pick (écran de choix)
 // En aperçu, AUCUNE sauvegarde n'est faite : les données du compte ne sont jamais modifiées.
@@ -1738,7 +1746,7 @@ function showWhatsNew() {
     "<p style='margin:8px 0 12px'>" + (fetes ? "Pour les fêtes, ton appli d'italien t'offre de grandes nouveautés !" : "Ton appli d'italien s'est enrichie :") + "</p>" +
     "<p style='margin:10px 0'><b>✍️ Un nouveau mode : les exercices</b><br>Entraîne-toi avec des phrases à compléter, surtout de conjugaison pour le moment.</p>" +
     "<p style='margin:10px 0'><b>🏠 Un écran d'accueil</b><br>Choisis sur quoi travailler : le vocabulaire avec tes flashcards, ou les exercices.</p>" +
-    "<p style='margin:10px 0'><b>✉️ Ton avis compte</b><br>Un problème ou une idée d'amélioration ? Écris au développeur avec le bouton «&nbsp;Contact&nbsp;».</p>" +
+    "<p style='margin:10px 0'><b>✉️ Un bouton Contact</b><br>Un problème ou une idée d'amélioration ? Écris directement au développeur.</p>" +
     "</div>" +
     "<button class='btn-save' data-back style='width:100%;margin-top:12px' onclick='dismissWhatsNew()'>C'est parti !</button>" +
     "</div></div>";
@@ -2396,9 +2404,87 @@ congimp:[
 ]
 };
 
+/* ===== Pronomi combinati : [phrase, réponses acceptées (la 1re est affichée), indication, case du tableau, règle]
+   [mots] = mots à remplacer (soulignés). Indication vide = on écrit seulement les pronoms.
+   Case : ligne (me te glie ce ve se) + colonne (lo la li le ne). Règle : base pp att ne ci rif.
+   Ajouter à la FIN (les ratés enregistrés utilisent le numéro). */
+var PRON = [
+["Presti [la bici] [a Luca]? Sì, {0} presto volentieri.","gliela","","glie la","base"],
+["Mi presti [la penna]? Sì, {0} presto subito.","te la","","te la","base"],
+["Ci porti [i biglietti] domani? Sì, {0} porto domani mattina.","ve li","","ve li","base"],
+["Mi dici [la verità]? Va bene, {0} dico.","te la","","te la","base"],
+["Mandi [le foto] [ai nonni]? Sì, {0} mando stasera.","gliele","","glie le","base"],
+["Mi compri [il gelato]? Sì, {0} compro dopo cena.","te lo","","te lo","base"],
+["Regali [i fiori] [a tua madre]? Sì, {0} regalo per il suo compleanno.","glieli","","glie li","base"],
+["Vi spiego [la strada]? No grazie, {0} spiega Marco.","ce la","","ce la","base"],
+["Ci mostri [le foto del viaggio]? Certo, {0} mostro subito.","ve le","","ve le","base"],
+["Leggi [la favola] [ai bambini]? Sì, {0} leggo ogni sera.","gliela","","glie la","base"],
+["Chi ti taglia [i capelli]? {0} taglia mia sorella.","Me li","","me li","base"],
+["Signora, desidera [un caffè]? {0} porto subito.","Glielo","","glie lo","base"],
+["Professore, Le lascio [il compito] sulla scrivania? Sì, {0} lasci pure lì.","me lo","","me lo","base"],
+["Paolo ti presta [la macchina]? No, non {0} presta mai.","me la","","me la","base"],
+["Ci prepari [la cena]? Sì, {0} preparo io stasera.","ve la","","ve la","base"],
+["Chiedi [il permesso] [al direttore]? Sì, {0} chiedo domani.","glielo","","glie lo","base"],
+["Mi passi [il sale]? Certo, {0} passo subito.","te lo","","te lo","base"],
+["Restituisci [i libri] [alla biblioteca]? Sì, {0} restituisco lunedì.","glieli","","glie li","base"],
+["Ti lavi [le mani] prima di mangiare? Sì, {0} lavo sempre.","me le","","me le","rif"],
+["Marco si mette [la cravatta] per la festa? Sì, {0} mette.","se la","","se la","rif"],
+["Vi togliete [le scarpe] in casa? Sì, {0} togliamo sempre.","ce le","","ce le","rif"],
+["I bambini si lavano [i denti] dopo cena? Sì, {0} lavano ogni sera.","se li","","se li","rif"],
+["Ti ricordi [il suo nome]? No, non {0} ricordo.","me lo","","me lo","rif"],
+["Giulia si dimentica sempre [le chiavi]? Sì, {0} dimentica sempre!","se le","","se le","rif"],
+["Ti metti [il cappotto]? Sì, {0} metto, fa freddo.","me lo","","me lo","rif"],
+["Mi dai [un po' di torta]? Certo, {0} do una fetta.","te ne","","te ne","ne"],
+["Quante [caramelle] dai [ai bambini]? {0} do due a testa.","Gliene","","glie ne","ne"],
+["Hai parlato [del problema] [al capo]? Sì, {0} ho parlato ieri.","gliene","","glie ne","ne"],
+["Ci porti [delle arance] dalla Sicilia? Sì, {0} porto una cassa.","ve ne","","ve ne","ne"],
+["Ti ricordi [di quella sera]? Sì, {0} ricordo benissimo.","me ne","","me ne","ne"],
+["Vi siete accorti [dell'errore]? No, non {0} siamo accorti.","ce ne","","ce ne","ne"],
+["Mi parli [del tuo viaggio]? Sì, {0} parlo a cena.","te ne","","te ne","ne"],
+["Vi occupate [dei bambini] stasera? Sì, {0} occupiamo noi.","ce ne","","ce ne","rif"],
+["Metti [lo zucchero] [nel caffè]? Sì, {0} metto sempre.","ce lo","","ce lo","ci"],
+["Porti [i bambini] [al parco]? Sì, {0} porto dopo pranzo.","ce li","","ce li","ci"],
+["Hai messo [le chiavi] [nella borsa]? Sì, {0} ho messe.","ce le","","ce le","ci"],
+["C'è ancora [del latte] in frigo? Sì, {0} ancora un po'.","ce n'è","esserci","ce ne","ne"],
+["Quanti [studenti] ci sono in classe? {0} sono venti.","Ce ne","","ce ne","ne"],
+["Riporti [la macchina] [in garage]? Sì, {0} riporto stasera.","ce la","","ce la","ci"],
+["Hai dato [il libro] [a Marco]? Sì, {0} ieri.","gliel'ho dato|glielo ho dato","dare","glie lo","pp"],
+["Hai spedito [la lettera] [alla nonna]? Sì, {0} stamattina.","gliel'ho spedita|gliela ho spedita","spedire","glie la","pp"],
+["Hai restituito [i soldi] [a tuo fratello]? Sì, {0} la settimana scorsa.","glieli ho restituiti","restituire","glie li","pp"],
+["Hai mandato [le foto] [a Giulia]? Sì, {0} poco fa.","gliele ho mandate","mandare","glie le","pp"],
+["Chi ti ha regalato [questa sciarpa]? {0} mia nonna.","Me l'ha regalata|Me la ha regalata","regalare","me la","pp"],
+["Ti hanno detto [la novità]? Sì, {0} Luca.","me l'ha detta|me la ha detta","dire","me la","pp"],
+["Anna vi ha mostrato [le foto]? Sì, {0} ieri sera.","ce le ha mostrate","mostrare","ce le","pp"],
+["Ti ho già raccontato [questa storia]? Sì, {0} mille volte!","me l'hai raccontata|me la hai raccontata","raccontare","me la","pp"],
+["Vi hanno consegnato [i pacchi]? Sì, {0} stamattina.","ce li hanno consegnati","consegnare","ce li","pp"],
+["Hai chiesto [il conto] [al cameriere]? Sì, {0} cinque minuti fa.","gliel'ho chiesto|glielo ho chiesto","chiedere","glie lo","pp"],
+["Hai prestato [la tua macchina] [a Paolo]? No, non {0}.","gliel'ho prestata|gliela ho prestata","prestare","glie la","pp"],
+["Vi siete lavati [le mani]? Sì, {0}.","ce le siamo lavate","lavarsi","ce le","pp"],
+["Hai già detto [la notizia] [ai tuoi genitori]? Sì, {0} ieri sera.","gliel'ho detta|gliela ho detta","dire","glie la","pp"],
+["Avete portato [i regali] [ai bambini]? Sì, {0} la vigilia di Natale.","glieli abbiamo portati","portare","glie li","pp"],
+["Signora, Le hanno già spiegato [le regole]? Sì, {0} il direttore.","me le ha spiegate","spiegare","me le","pp"],
+["Devi restituire [le chiavi] [alla signora]? Sì, devo {0} entro stasera.","restituirgliele","restituire","glie le","att"],
+["Puoi prestarmi [la bici]? Sì, posso {0} fino a domani.","prestartela","prestare","te la","att"],
+["Vuoi dire [la verità] [a Marco]? Sì, voglio {0} oggi.","dirgliela","dire","glie la","att"],
+["Potete mandarci [il programma]? Sì, possiamo {0} domani.","mandarvelo","mandare","ve lo","att"],
+["Voglio [la torta]! {0}, per favore!","Dammela","dare a me, tu","me la","att"],
+["Non conosco [questa canzone]: {0}, ti prego!","cantamela","cantare a me, tu","me la","att"],
+["Mi serve [il tuo libro]: {0} per un giorno, per favore!","prestamelo","prestare a me, tu","me lo","att"],
+["Hai [le foto] della festa? {0} subito, per favore!","Mandamele","mandare a me, tu","me le","att"],
+["Se Marco vuole [il dizionario], {0} pure!","daglielo","dare a lui, tu","glie lo","att"],
+["Voglio sapere [la verità]: {0} subito!","dimmela","dire a me, tu","me la","att"],
+["Stai scrivendo [la mail] [al professore]? Sì, {0} sto scrivendo adesso.","gliela","","glie la","base"],
+["Mi puoi spiegare [questo esercizio]? Sì, {0} posso spiegare dopo.","te lo","","te lo","att"],
+["Ci presti [il tuo appartamento] per il fine settimana? Sì, {0} presto volentieri.","ve lo","","ve lo","base"],
+["Ci avete già mandato [l'invito]? Sì, {0} lunedì.","ve l'abbiamo mandato|ve lo abbiamo mandato","mandare","ve lo","pp"],
+["Mi hai portato [dei biscotti]? Sì, {0} ho portati alcuni.","te ne","","te ne","ne"],
+["Chi vi ha insegnato [l'italiano]? {0} una signora di Roma.","Ce l'ha insegnato|Ce lo ha insegnato","insegnare","ce lo","pp"]
+];
+
 var IT_ORDER=["pres","prossimo","imperf","remoto","fut","cong","congimp"];
-var IT_LABEL={pres:"Presente",prossimo:"Passato prossimo",imperf:"Imperfetto",remoto:"Passato remoto",fut:"Futuro",cong:"Congiuntivo",congimp:"Cong. imperfetto"};
-var IT_NOTE={pres:"Presente: azione abituale o in corso.",prossimo:"Passato prossimo: ausiliare (avere/essere) + participio. Con essere, accordo col soggetto.",imperf:"Imperfetto: descrizione o abitudine nel passato.",remoto:"Passato remoto: azione passata e conclusa (racconto).",fut:"Futuro semplice: azione futura.",cong:"Congiuntivo presente: dopo un'opinione, un desiderio o un dubbio (credo che, voglio che, bisogna che…) e dopo benché, purché, prima che…",congimp:"Congiuntivo imperfetto: dopo un verbo al passato (volevo che, bisognava che…) o dopo se per un'ipotesi (se avessi tempo…)."};
+var TOPICS=IT_ORDER.concat(["pron"]);   // sujets du menu : les 7 temps, puis la grammaire
+var IT_LABEL={pron:"Pronomi combinati",pres:"Presente",prossimo:"Passato prossimo",imperf:"Imperfetto",remoto:"Passato remoto",fut:"Futuro",cong:"Congiuntivo",congimp:"Cong. imperfetto"};
+var IT_NOTE={pron:"Pronomi combinati: indiretto + diretto (me lo, te la, glielo, ce ne…).",pres:"Presente: azione abituale o in corso.",prossimo:"Passato prossimo: ausiliare (avere/essere) + participio. Con essere, accordo col soggetto.",imperf:"Imperfetto: descrizione o abitudine nel passato.",remoto:"Passato remoto: azione passata e conclusa (racconto).",fut:"Futuro semplice: azione futura.",cong:"Congiuntivo presente: dopo un'opinione, un desiderio o un dubbio (credo che, voglio che, bisogna che…) e dopo benché, purché, prima che…",congimp:"Congiuntivo imperfetto: dopo un verbo al passato (volevo che, bisognava che…) o dopo se per un'ipotesi (se avessi tempo…)."};
 var VERB_BY_INF={}; IT_VERBS.forEach(function(v){ VERB_BY_INF[v.inf]=v; });
 function rand(a){ return Math.floor(Math.random()*a.length); }
 function escx(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
@@ -2453,11 +2539,19 @@ function blankData(inf,gp,who,i,g){
 }
 function makeItem(id,gp,tpl,who,i,g,verbs){
   return { id:id, gp:gp, tpl:tpl, who:who, drop:canDrop(who,gp,i), note:IT_NOTE[gp],
-    start:tpl.replace(/[(){}@#]/g," ").trim().split(/[\s,]+/).slice(0,2).join(" ").toLowerCase(),
+    start:tpl.replace(/[(){}@#\[\]]/g," ").trim().split(/[\s,]+/).slice(0,2).join(" ").toLowerCase(),
     blanks:verbs.map(function(inf){ return blankData(inf,gp,who,i,g); }) };
 }
 /* code : lettre du repère + numéro de la formulation + place, par exemple "s2m" */
+function buildPron(idx){
+  var c=PRON[idx]; if(!c) return null;
+  var accepts=c[1].split("|"), it=makeItem("p|pron|"+idx+"|a","pron",c[0],"",0,"m",[]);
+  it.blanks=[{ inf:c[2], answer:accepts[0], accepts:accepts, cross:null, crossGp:null }];
+  it.cell=c[3].split(" "); it.rule=c[4];
+  return it;
+}
 function buildItem(kind,gp,idx,code){
+  if(kind==="p") return gp==="pron"?buildPron(idx):null;
   if(IT_ORDER.indexOf(gp)<0) return null;
   var c;
   if(kind==="f"){
@@ -2487,6 +2581,7 @@ IT_ORDER.forEach(function(gp){
 /* 60 % de phrases libres, 12 % à plusieurs trous, le reste construit à partir des repères,
    le plus souvent placés ailleurs qu'au début (sinon toutes les phrases commencent de la même façon). */
 function genItem(gp){
+  if(gp==="pron") return buildPron(rand(PRON));
   var r=Math.random(); if(r<0.6) return buildItem("f",gp,rand(FRASI[gp]));
   var kind=(r<0.72&&POOL[gp].m.length)?"m":"s", ids=POOL[gp][kind], idx=ids[rand(ids)], c=(kind==="m"?MULTICORES:CORES)[idx], first=[], other=[];
   ctxCodes(c,gp).split("").forEach(function(x){ variants(gp,x,c[0],kind).forEach(function(v){
@@ -2497,7 +2592,7 @@ function genItem(gp){
 }
 /* Accepte aussi les identifiants des versions précédentes : on garde la phrase et le temps. */
 function rebuildById(id){
-  var p=String(id).split("|"); if(p[0]!=="s"&&p[0]!=="m"&&p[0]!=="f") return null;
+  var p=String(id).split("|"); if("smfp".indexOf(p[0])<0||p[0].length!==1) return null;
   var it=buildItem(p[0],p[1],+p[2],p[3]||"");
   if(it) it.id=id;
   return it;
@@ -2543,7 +2638,31 @@ var IRREG={
   congimp:"essere (fossi), dare (dessi), stare (stessi), fare (facessi), dire (dicessi), bere (bevessi)",
   prossimo:"fare (fatto), dire (detto), prendere (preso), scrivere (scritto), vedere (visto), aprire (aperto), venire (venuto)"
 };
+var PRON_ROWS=[["mi","me"],["ti","te"],["gli, le","glie"],["ci","ce"],["vi","ve"],["si","se"]], PRON_COLS=["lo","la","li","le","ne"];
+var PRON_RULES={
+  base:"<b>mi, ti, ci, vi, si</b> diventano <b>me, te, ce, ve, se</b> davanti a lo, la, li, le, ne.",
+  glie:"<b>gli</b> e <b>le</b> (anche <b>Lei</b> e « a loro ») diventano <b>glie-</b>, attaccato: glielo, gliela, gliene.",
+  pp:"<b>Passato prossimo:</b> lo e la si elidono davanti ad avere (gliel'ho dato) e il participio concorda con lo, la, li, le (gliele ho date).",
+  att:"<b>Infinito, imperativo (tu, noi, voi), gerundio:</b> i pronomi si attaccano al verbo (darglielo, dammelo, da' + glielo = daglielo). Con dovere, potere, volere possono anche andare prima: te lo posso spiegare.",
+  ne:"<b>ne</b> sostituisce una quantità o « di + qualcosa »: te ne do una fetta, gliene ho parlato, ce n'è ancora.",
+  ci:"<b>ci</b> di luogo diventa <b>ce</b>: ce lo metto (nel caffè), ce li porto (al parco).",
+  rif:"<b>Verbi riflessivi:</b> il pronome riflessivo viene prima (me lo metto, se le lava, ce ne andiamo)."
+};
+function rappelPron(item){
+  var row=item.cell[0], col=item.cell[1];
+  var h="<table class='rap-table pron'><thead><tr><td></td>"+PRON_COLS.map(function(c){ return "<th scope='col'"+(c===col?" class='on'":"")+">"+c+"</th>"; }).join("")+"</tr></thead><tbody>";
+  PRON_ROWS.forEach(function(r,k){
+    var mine=r[1]===row;
+    h+="<tr class='"+(mine?"row-on":"")+(k===PRON_ROWS.length-1?" last":"")+"'><th scope='row'>"+r[0]+"</th>"+PRON_COLS.map(function(c){
+      var f=r[1]==="glie"?"glie"+c:r[1]+" "+c;
+      return "<td"+(c===col?" class='on"+(mine?" hit":"")+"'":"")+">"+f+"</td>"; }).join("")+"</tr>";
+  });
+  h+="</tbody></table>";
+  var rules=[item.rule==="base"?"base":item.rule]; if(row==="glie") rules.push("glie"); else if(rules[0]!=="base"&&rules[0]!=="rif") rules.push("base");
+  return h+rules.map(function(k,i){ return "<p"+(i===0?" class='rap-key'":"")+">"+PRON_RULES[k]+"</p>"; }).join("");
+}
 function rappelBody(item){
+  if(item.gp==="pron") return rappelPron(item);
   var gp=item.gp, cols=["are","ere","ire"], use={are:[],ere:[],ire:[]}, irr=[], isc=[];
   item.blanks.forEach(function(bl){
     if(isRegular(bl,gp)){ var l=use[conjOf(bl.inf)]; if(l.indexOf(bl.inf)<0) l.push(bl.inf); if(ISC[bl.inf]&&(gp==="pres"||gp==="cong")) isc.push(bl.inf); }
@@ -2586,7 +2705,7 @@ function rappelBody(item){
 
 /* ---------- Correction ---------- */
 function deaccent(s){ return s.normalize("NFD").replace(/[\u0300-\u036f]/g,""); }
-function clean(s){ s=(s||"").trim().toLowerCase().replace(/[.,;:!?]+$/,""); s=s.replace(/^(ch'|che\s+)/,""); s=s.replace(/^(io\s+|tu\s+|lui\s+|lei\s+|egli\s+|ella\s+|noi\s+|voi\s+|loro\s+)/,""); return s.replace(/\s+/g," ").trim(); }
+function clean(s){ s=(s||"").trim().toLowerCase().replace(/[’‘ʼ`´]/g,"'").replace(/'\s+/g,"'").replace(/[.,;:!?]+$/,""); s=s.replace(/^(ch'|che\s+)/,""); s=s.replace(/^(io\s+|tu\s+|lui\s+|lei\s+|egli\s+|ella\s+|noi\s+|voi\s+|loro\s+)/,""); return s.replace(/\s+/g," ").trim(); }
 function tenseActive(gp){ if(revision) return true; return selMode==="all" || !!selSet[gp]; }
 function judgeDetail(raw, bl){
   var na=clean(raw), i, base=bl.accepts, xr=(bl.cross && tenseActive(bl.crossGp))?bl.cross:[];
@@ -2604,8 +2723,8 @@ var good=0,total=0,streak=0,lastId=""; var recent=[]; var missed=loadMissed();
 function $(id){ return document.getElementById(id); }
 function loadMissed(){ return new Set(((window.exProgress&&window.exProgress.missed)||[]).filter(function(id){ return !!rebuildById(id); })); }
 function saveMissed(){ if(window.exSaveMissed) window.exSaveMissed(Array.from(missed)); }
-function selArray(){ return IT_ORDER.filter(function(k){ return !!selSet[k]; }); }
-function activeTenses(){ var a=(selMode==="all")?IT_ORDER:selArray(); return a.length?a:IT_ORDER; }
+function selArray(){ return TOPICS.filter(function(k){ return !!selSet[k]; }); }
+function activeTenses(){ var a=(selMode==="all")?TOPICS:selArray(); return a.length?a:TOPICS; }
 function missedIn(gps){ return Array.from(missed).filter(function(id){ return gps.indexOf(id.split("|")[1])>=0; }); }
 var recentStart=[],recentTopic=[];
 function topicOf(q){ return q.id.split("|").filter(function(_,k){ return k===0||k===2||(k===1&&q.id.charAt(0)==="f"); }).join("|"); }
@@ -2653,17 +2772,19 @@ function putSubject(tpl,show){
 }
 function sentenceHtml(blankHtml){
   return putSubject(escx(cur.tpl),function(w){ return "<span class='nw"+(cur.drop?" subj'>("+w+")":"'>"+escx(w))+"</span>"; })
+    .replace(/\[([^\]]*)\]/g,"<u>$1</u>")
     .replace(/\{(\d+)\}/g,function(_,k){
-      var inf=" <span class='inf'>("+cur.blanks[+k].inf+")</span>";
+      var inf=cur.blanks[+k].inf?" <span class='inf'>("+escx(cur.blanks[+k].inf)+")</span>":"";
       return answered?blankHtml(+k)+inf:"<span class='nw'>"+blankHtml(+k)+inf+"</span>"; });
 }
 function setCard(cls){ var c=$("card"); c.classList.remove("good","bad","near"); if(cls) c.classList.add(cls); }
 function setFeedback(html){ $("feedback").innerHTML=html||""; }
 function render(keep){
   $("sentence").innerHTML=sentenceHtml(function(k){
-    return "<input class='blank-input' data-k='"+k+"' type='text' aria-label='"+cur.blanks[k].inf+"' enterkeyhint='go' autocomplete='off' autocapitalize='none' autocorrect='off' spellcheck='false' />"; });
+    return "<input class='blank-input' data-k='"+k+"' type='text' aria-label='"+(cur.blanks[k].inf||"pronomi")+"' enterkeyhint='go' autocomplete='off' autocapitalize='none' autocorrect='off' spellcheck='false' />"; });
   setFeedback(""); setCard("");
   $("mainbtn").textContent="Vérifier"; $("dontknow").style.display="";
+  $("ex-cons").textContent=cur.gp!=="pron"?"":(cur.blanks[0].inf?"Remplace les mots soulignés par des pronoms et conjugue le verbe.":"Remplace les mots soulignés par des pronoms.");
   hideRappel();
   var inps=document.querySelectorAll("#sentence .blank-input");
   Array.prototype.forEach.call(inps,function(inp){ inp.addEventListener("keydown",onEnter); });
@@ -2713,7 +2834,7 @@ function finish(values,keep){
 }
 /* Haut-parleur : lit la phrase juste, sans le sujet entre parenthèses ni les infinitifs. */
 function spokenSentence(forms){
-  return capFirst(putSubject(cur.tpl,function(w){ return cur.drop?"":w; }).replace(/\{(\d+)\}/g,function(_,k){ return forms[+k]; }).replace(/\s+/g," ").trim());
+  return capFirst(putSubject(cur.tpl,function(w){ return cur.drop?"":w; }).replace(/[\[\]]/g,"").replace(/\{(\d+)\}/g,function(_,k){ return forms[+k]; }).replace(/\s+/g," ").trim());
 }
 function addSpeaker(forms){
   if(!("speechSynthesis" in window)) return;
@@ -2751,14 +2872,16 @@ function checkedTenses(){ return menuBoxes().filter(function(b){ return b.checke
 var wantRev=false;   // ce que l'utilisateur a coché, même si les sujets du moment n'ont aucun raté
 function syncMenu(){
   var n=checkedTenses().length, all=$("topic-all"), rev=$("topic-rev"), k=missedIn(checkedTenses()).length;
-  all.checked=(n===IT_ORDER.length); all.indeterminate=(n>0&&n<IT_ORDER.length);
+  all.checked=(n===TOPICS.length); all.indeterminate=(n>0&&n<TOPICS.length);
   rev.disabled=(k===0); rev.checked=wantRev&&k>0;
   rev.parentNode.classList.toggle("off",k===0);
   $("topic-rev-n").textContent="Réviser les ratés ("+k+")";
   $("topic-ok").disabled=(n===0);
 }
 function buildMenu(){
-  $("topic-list").innerHTML=IT_ORDER.map(function(c){ return "<label class='topic'><input type='checkbox' data-gp='"+c+"' />"+IT_LABEL[c]+"</label>"; }).join("");
+  var box=function(c){ return "<label class='topic'><input type='checkbox' data-gp='"+c+"' />"+IT_LABEL[c]+"</label>"; };
+  $("topic-list").innerHTML=IT_ORDER.map(box).join("");
+  $("topic-gram").innerHTML=box("pron");
   menuBoxes().forEach(function(b){ b.addEventListener("change",syncMenu); });
   $("topic-all").addEventListener("change",function(){ var on=this.checked; menuBoxes().forEach(function(b){ b.checked=on; }); syncMenu(); });
   $("topic-rev").addEventListener("change",function(){ wantRev=this.checked; });
@@ -2775,7 +2898,7 @@ function selKey(){ return (revision?"R:":"")+(selMode==="all"?"all":selArray().j
 function closeMenu(){
   if(!menuOpen) return;
   var before=selKey(), wasRev=revision, picked=checkedTenses();
-  if(picked.length===0||picked.length===IT_ORDER.length){ selMode="all"; selSet={}; }
+  if(picked.length===0||picked.length===TOPICS.length){ selMode="all"; selSet={}; }
   else { selMode="custom"; selSet={}; picked.forEach(function(k){ selSet[k]=true; }); }
   revision=wantRev&&missedIn(activeTenses()).length>0;
   showMenu(false); updateLabel();
@@ -2789,8 +2912,8 @@ var EX_HTML = "<div id='exroot'>"
  +"<h2 class='ex-title'>Exercices</h2><button id='ex-home' class='homebtn'>← Accueil</button>"
  +"<div class='ex-bar'><button class='topic-btn' id='topic-btn' aria-haspopup='true' aria-expanded='false'><span id='topic-label'></span><span class='chev'>▾</span></button>"
  +"<div class='topic-veil' id='topic-veil' hidden></div>"
- +"<div class='topic-menu' id='topic-menu' hidden><label class='topic all'><input type='checkbox' id='topic-all' />Tous</label><div class='topic-group'>Temps</div><div id='topic-list'></div><label class='topic rev'><input type='checkbox' id='topic-rev' /><span id='topic-rev-n'></span></label><button class='btn btn-primary' id='topic-ok'>Valider</button></div></div>"
- +"<div class='ex-card' id='card'><div class='scoreline'><span>Score : <b id='sc-good'>0</b> / <b id='sc-total'>0</b></span><span id='sc-streak'>série : 0</span></div>"
+ +"<div class='topic-menu' id='topic-menu' hidden><label class='topic all'><input type='checkbox' id='topic-all' />Tous</label><div class='topic-group'>Temps</div><div id='topic-list'></div><div class='topic-group'>Grammaire</div><div id='topic-gram'></div><label class='topic rev'><input type='checkbox' id='topic-rev' /><span id='topic-rev-n'></span></label><button class='btn btn-primary' id='topic-ok'>Valider</button></div></div>"
+ +"<div class='ex-card' id='card'><div class='scoreline'><span>Score : <b id='sc-good'>0</b> / <b id='sc-total'>0</b></span><span id='sc-streak'>série : 0</span></div><div class='ex-cons' id='ex-cons'></div>"
  +"<div class='sentence' id='sentence'></div>"
  +"<input id='kbkeep' type='text' tabindex='-1' aria-hidden='true' enterkeyhint='go' autocomplete='off' autocapitalize='none' autocorrect='off' spellcheck='false' />"
  +"<div class='ex-btns'><button class='btn btn-secondary' id='dontknow'>Je ne sais pas</button><button class='btn btn-primary' id='mainbtn'>Vérifier</button></div>"
@@ -2799,7 +2922,7 @@ var EX_HTML = "<div id='exroot'>"
 /* Reprend le dernier choix de la liste ; « Tous » la première fois. */
 function restoreChoice(){
   var e=window.exProgress||{}, saved=e.selSet||{}; selMode="all"; selSet={};
-  if(e.selMode==="custom"){ IT_ORDER.forEach(function(k){ if(saved[k]) selSet[k]=true; }); if(selArray().length) selMode="custom"; }
+  if(e.selMode==="custom"){ TOPICS.forEach(function(k){ if(saved[k]) selSet[k]=true; }); if(selArray().length) selMode="custom"; }
   revision=e.selRev===true&&missedIn(activeTenses()).length>0;
 }
 function saveChoice(){ if(window.exSetSel) window.exSetSel(selMode,selSet,revision); }

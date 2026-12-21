@@ -384,7 +384,7 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
 const APP_URL = window.location.origin + window.location.pathname;
-const VERSION = "V8.18";
+const VERSION = "V8.19";
 
 // Mode aperçu (test) : ?preview=itfr (italien), ?preview=frit (français), ?preview=pick (écran de choix)
 // En aperçu, AUCUNE sauvegarde n'est faite : les données du compte ne sont jamais modifiées.
@@ -690,7 +690,7 @@ function localScoresKey() { return currentUser ? "fc_scores_" + currentUser.uid 
 // ===== Sauvegarde : règles de sécurité =====
 // 1. On n'écrit JAMAIS dans le compte tant qu'on n'a pas réussi à le lire sur le serveur (cloudReady).
 // 2. On n'envoie que ce qui a changé : faire des exercices ne réécrit pas les cartes.
-// 3. Au retour dans l'appli, on relit le compte avant d'écrire : un appareil resté ouvert avec un vieux paquet
+// 3. On relit le compte avant d'écrire s'il n'a pas été lu depuis plus d'une minute : un appareil resté ouvert avec un vieux paquet
 //    n'écrase plus les cartes ajoutées ailleurs.
 // 4. Si le paquet a fondu de moitié, on demande confirmation avant d'enregistrer.
 // fc_meta_<uid> garde, à côté des cartes : le sens d'apprentissage, les exercices, la version du compte dont part
@@ -740,6 +740,9 @@ function shrinkOk() {
 
 async function saveToCloud() {
   if (!currentUser || PREVIEW || !cloudReady || !(dirty || dirtyEx)) return;
+  // Dernière lecture du compte trop ancienne (appli restée ouverte à l'écran) : on relit avant d'écrire.
+  // La relecture fusionne avec ce qui a changé ailleurs, puis relance l'envoi.
+  if (Date.now() - lastSync > 60000) { cloudReady = false; resync(); return; }
   if (dirty && !shrinkOk()) return;
   var seq = saveSeq, stamp = Date.now(), count = cards.length, data = { updated: stamp };
   if (dirty) { data.cards = cards; data.scores = scores; data.mode = MODE; }
@@ -1636,7 +1639,7 @@ async function chooseMode(known, learn) {
   nextId = cards.length ? Math.max.apply(null, cards.map(function(c){ return c.id; })) + 1 : 1;
   view = "study";
   activity = (learn === "it") ? "home" : "cards";
-  cloudReady = true; baseUpdated = null; pending = []; dirty = true; dirtyEx = true; cloudCount = 0; saveSeq++;
+  cloudReady = true; baseUpdated = null; pending = []; dirty = true; dirtyEx = true; cloudCount = 0; saveSeq++; lastSync = Date.now();
   saveLocal();
   buildDeck();
   appReady = true;
@@ -1719,27 +1722,29 @@ function maybeShowWhatsNew() {
   if (MODE.known !== "fr" || MODE.learn !== "it") return;
   if (whatsNewShown) return;
   var seen = false;
-  try { seen = localStorage.getItem("fc_whatsnew_v8") === "1"; } catch (e) {}
+  try { seen = localStorage.getItem("fc_whatsnew_noel_test") === "1"; } catch (e) {}
   if (seen) return;
   if (cards.length === 5) return;
   whatsNewShown = true;
   showWhatsNew();
 }
 function showWhatsNew() {
+  // Touche de Noël jusqu'au 31 janvier 2027, message neutre ensuite.
+  var fetes = Date.now() < new Date(2027, 1, 1).getTime();
   document.getElementById("modal-container").innerHTML =
     "<div class='modal-overlay'><div class='modal'>" +
-    "<h3>✨ Du nouveau dans l'appli</h3>" +
+    "<h3>" + (fetes ? "🎄 Buone feste ! ✨" : "✨ Du nouveau dans l'appli") + "</h3>" +
     "<div style='font-size:15px;color:#333;line-height:1.5'>" +
-    "<p style='margin:10px 0'><b>✍️ Des exercices de conjugaison</b><br>Sept temps, des phrases variées, la correction dans la phrase et un rappel quand tu en as besoin.</p>" +
-    "<p style='margin:10px 0'><b>🗂️ Tes cartes n'ont pas bougé</b><br>L'appli s'ouvre maintenant sur un accueil : touche « Flashcards » pour les retrouver, avec tes scores.</p>" +
-    "<p style='margin:10px 0'><b>🔊 Un son quand c'est juste</b><br>Pour le couper, touche le haut-parleur en haut à droite.</p>" +
-    "<p style='margin:10px 0'><b>✉️ Un bouton Contact</b><br>Un problème, une idée ? Écris-moi depuis l'accueil.</p>" +
+    "<p style='margin:8px 0 12px'>" + (fetes ? "Pour les fêtes, ton appli d'italien t'offre de grandes nouveautés !" : "Ton appli d'italien s'est enrichie :") + "</p>" +
+    "<p style='margin:10px 0'><b>✍️ Un nouveau mode : les exercices</b><br>Entraîne-toi avec des phrases à compléter, surtout de conjugaison pour le moment.</p>" +
+    "<p style='margin:10px 0'><b>🏠 Un écran d'accueil</b><br>Choisis sur quoi travailler : le vocabulaire avec tes flashcards, ou les exercices.</p>" +
+    "<p style='margin:10px 0'><b>✉️ Ton avis compte</b><br>Un problème ou une idée d'amélioration ? Écris au développeur avec le bouton «&nbsp;Contact&nbsp;».</p>" +
     "</div>" +
-    "<button class='btn-save' data-back style='width:100%;margin-top:12px' onclick='dismissWhatsNew()'>J'ai compris</button>" +
+    "<button class='btn-save' data-back style='width:100%;margin-top:12px' onclick='dismissWhatsNew()'>C'est parti !</button>" +
     "</div></div>";
 }
 function dismissWhatsNew() {
-  try { localStorage.setItem("fc_whatsnew_v8", "1"); } catch (e) {}
+  try { localStorage.setItem("fc_whatsnew_noel_test", "1"); } catch (e) {}
   closeModal();
 }
 

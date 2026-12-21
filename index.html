@@ -400,7 +400,7 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
 const APP_URL = window.location.origin + window.location.pathname;
-const VERSION = "V8.21";
+const VERSION = "V8.22";
 
 // Mode aperçu (test) : ?preview=itfr (italien), ?preview=frit (français), ?preview=pick (écran de choix)
 // En aperçu, AUCUNE sauvegarde n'est faite : les données du compte ne sont jamais modifiées.
@@ -2507,10 +2507,309 @@ var PRON = [
 ["Chi vi ha insegnato [l'italiano]? {0} una signora di Roma.","Ce l'ha insegnato|Ce lo ha insegnato","insegnare","ce lo","pp"]
 ];
 
+/* ===== Condizionale et imperativo : [sujet, personne 0-5, genre, phrase]
+   @ = place du sujet · {verbe} = forme calculée · {verbe+} = condizionale passato · {verbe+e} = modal + verbe avec essere
+   {verbe-} = tu négatif (non + infinito) · ~ / ^ = le présent (ou passato prossimo) / le futur sont justes aussi
+   {=réponse/autre|indication|règle} = forme écrite à la main.
+   Ajouter à la FIN (les ratés enregistrés utilisent le numéro). */
+var COND = [
+// --- presente : demande polie, souhait, conseil
+["io",0,"m","Buongiorno, @ {volere~} un cappuccino e un cornetto, per favore."],
+["tu",1,"m","Scusa, @ mi {potere~} passare il sale?"],
+["voi",4,"m","@ {avere~} un minuto per aiutarmi con questo esercizio?"],
+["tu",1,"m","Sei sempre stanco: @ {dovere} dormire di più."],
+["tu",1,"m","@ {sapere~} dirmi dov'è la farmacia più vicina?"],
+["voi",4,"m","Ragazzi, @ {dovere} fare meno rumore: il bambino dorme."],
+["",2,"m","Signora, {potere~} ripetere più lentamente, per favore?"],
+["noi",3,"m","@ {volere~} prenotare un tavolo per quattro persone, per stasera."],
+["io",0,"m","Scusi, @ {potere~} avere il conto?"],
+["tu",1,"m","@ mi {aiutare~} a portare queste borse? Sono pesantissime."],
+["voi",4,"m","Ragazzi, @ {potere~} abbassare la musica, per favore?"],
+["tu",1,"m","@ mi {dare~} una mano a spostare il divano?"],
+["",1,"m","Ti {=dispiacerebbe|dispiacere|pres} aprire la finestra? Qui dentro si soffoca."],
+["io",0,"m","Mi {=piacerebbe|piacere|pres} visitare la Sicilia quest'estate."],
+["",3,"m","Ci {=piacerebbe|piacere|pres} venire con voi in montagna, ma abbiamo già un impegno."],
+["io",0,"m","Per il mio compleanno @ {volere~} una bicicletta nuova."],
+["Giulia",2,"f","@ {volere} cambiare lavoro, ma ha paura di rischiare."],
+["io",0,"m","@ {=preferirei|preferire|pres} restare a casa stasera, se non ti dispiace."],
+["voi",4,"m","@ {sapere~} consigliarmi un buon libro per le vacanze?"],
+["tu",1,"m","@ non {dovere~} mangiare così tanti dolci prima di cena."],
+["il capo",2,"m","Secondo me @ {dovere} ascoltare di più i suoi colleghi."],
+["mio padre",2,"m","Secondo il medico, @ {dovere~} mangiare meno sale."],
+["tu",1,"m","Tua madre è preoccupata: @ la {dovere~} chiamare subito."],
+["io",0,"m","Al tuo posto @ {parlare} domani stesso con il professore."],
+["io",0,"m","Se fossi in te, @ non {dire} niente a nessuno."],
+["io",0,"m","Se fossi in te, @ {chiedere} scusa a Giulia."],
+["voi",4,"m","Al posto mio, @ {prendere} quell'appartamento? È bello ma carissimo."],
+["voi",4,"m","Al posto suo, @ {dire} la verità ai genitori?"],
+["",2,"m","Secondo me {essere~} meglio prendere un taxi: è già tardi."],
+["io",0,"m","Sono le undici passate: @ {dire~} che è ora di andare."],
+["",2,"m","Mi {fare~} piacere vederti più spesso."],
+["noi",3,"m","@ {essere~} contenti di ospitarvi per qualche giorno."],
+["io",0,"m","Scusi, @ {avere~} bisogno di un'informazione."],
+// --- presente : ce qu'on ferait (mais…)
+["noi",3,"m","Stasera @ {andare} volentieri al cinema, ma siamo troppo stanchi."],
+["io",0,"m","@ {venire} volentieri alla tua festa, ma lavoro fino a tardi."],
+["io",0,"m","@ {cercare} un altro lavoro, ma è difficile in questo periodo."],
+["io",0,"m","Domani @ {dormire} fino a mezzogiorno, ma devo lavorare."],
+["noi",3,"m","@ {restare} ancora un po', ma l'ultimo autobus parte fra dieci minuti."],
+["io",0,"m","@ {rimanere} volentieri a cena, ma domani mi alzo alle cinque."],
+["io",0,"m","Che caldo! @ {mangiare~} volentieri un gelato."],
+["io",0,"m","Che fame! @ {mangiare} anche un elefante!"],
+["io",0,"m","Con questo caldo @ {bere~} volentieri una birra fresca."],
+["io",0,"m","@ {conoscere} volentieri la tua famiglia, prima o poi."],
+["io",0,"m","Che bel posto! @ {camminare} per ore in un bosco così."],
+["tu",1,"m","Hai i capelli lunghi da anni, ma @ {stare} benissimo anche con i capelli corti!"],
+["noi",3,"m","In una casa con il giardino @ {stare} molto meglio."],
+// --- presente : hypothèse (se + congiuntivo imperfetto)
+["io",0,"m","Se vincessi alla lotteria, @ {comprare} una casa al mare."],
+["Marco",2,"m","Se avesse più tempo, @ {imparare} a suonare la chitarra."],
+["i miei genitori",5,"m","Se potessero, @ {vivere} in campagna."],
+["voi",4,"m","Se aveste una settimana libera, dove @ {andare}?"],
+["loro",5,"m","Se il treno fosse in orario, @ {arrivare} alle otto."],
+["noi",3,"m","Con un po' più di soldi @ {viaggiare} di più."],
+["io",0,"m","Se avessi più tempo, @ {leggere} molti più libri."],
+["tu",1,"m","Se fossi ricco, cosa @ {comprare} per primo?"],
+["Luca",2,"m","Se studiasse di più, @ {prendere} voti migliori."],
+["voi",4,"m","Se viveste in Italia, @ {parlare} già benissimo l'italiano."],
+["noi",3,"m","Se la casa avesse un giardino, @ {prendere} un cane."],
+["loro",5,"m","Se avessero la macchina, @ {venire} a trovarci più spesso."],
+["voi",4,"m","Se vi invitassero, @ {andare} al matrimonio?"],
+["Chiara",2,"f","Se fosse più paziente, @ {essere} un'ottima insegnante."],
+["io",0,"m","Se non piovesse, @ {andare} al mare."],
+["noi",3,"m","Se abitassimo in centro, @ {uscire} più spesso la sera."],
+["tu",1,"m","Se potessi scegliere, in quale epoca @ {vivere}?"],
+["voi",4,"m","Se perdeste il lavoro, cosa @ {fare}?"],
+["Luca e Marta",5,"m","Se avessero una casa più grande, @ {avere} un altro figlio."],
+["noi",3,"m","Con un milione di euro @ {fare} il giro del mondo."],
+["voi",4,"m","@ {venire} con noi al concerto, se ci fossero ancora biglietti?"],
+["io",0,"m","Se avessi abbastanza soldi, @ {aprire} un ristorante."],
+["tu",1,"m","Se fossi un animale, quale @ {essere}?"],
+["i miei vicini",5,"m","Se partissi per una settimana, @ {tenere} volentieri il gatto."],
+["io",0,"m","Se potessi, @ {lavorare} solo quattro giorni a settimana."],
+["tu",1,"m","Se fossi più organizzato, @ {finire} prima i compiti."],
+["noi",3,"m","Se ci fosse il sole, @ {restare} in giardino tutto il pomeriggio."],
+["i nonni",5,"m","Se abitassero più vicino, @ {vedere} i nipoti ogni giorno."],
+["voi",4,"m","Se vinceste la lotteria, @ {lavorare} ancora?"],
+["Anna",2,"f","@ {stare} meglio se uscisse un po' di più con gli amici."],
+["",2,"m","Secondo il giornale, l'attrice {essere~} di nuovo a Roma per un nuovo film."],
+["",5,"m","Secondo la radio, in piazza ci {essere~} più di mille persone."],
+// --- passato : regret, reproche
+["io",0,"m","Ieri @ {volere+e} venire alla tua festa, ma avevo la febbre."],
+["io",0,"m","Ieri @ {volere+} parlarti, ma eri sempre occupato."],
+["tu",1,"m","@ {dovere+} dirmelo prima!"],
+["io",0,"m","@ {dovere+} studiare di più per l'esame di ieri."],
+["voi",4,"m","@ {potere+} dirmi che non venivate!"],
+["tu",1,"m","Era un'occasione unica: @ {dovere+e} partire con noi!"],
+["noi",3,"m","L'estate scorsa @ {potere+e} andare in Grecia, ma abbiamo preferito restare a casa."],
+["Marco",2,"m","@ {dovere+e} arrivare alle sei, ma il treno era in ritardo."],
+["i miei nonni",5,"m","Da giovani @ {volere+} viaggiare, ma non avevano soldi."],
+["io",0,"m","@ {comprare+} quella giacca, ma costava troppo."],
+["io",0,"m","Perché non mi hai chiamato? @ ti {aiutare+} volentieri."],
+["noi",3,"m","@ {restare+} più a lungo, ma dovevamo tornare al lavoro."],
+["io",0,"m","Ieri sera @ {uscire+} volentieri con voi, ma ero troppo stanco."],
+["io",0,"m","Che peccato! Ieri sera @ {vedere+} volentieri quel film con te."],
+["io",0,"m","Mi {=sarebbe piaciuto|piacere|pass} vivere a Parigi da giovane."],
+["voi",4,"m","Davvero ieri @ {partire+} senza salutarci?"],
+["tu",1,"m","Con un po' più di attenzione, ieri @ non {fare+} quell'errore."],
+// --- passato : hypothèse non réalisée (se + congiuntivo trapassato)
+["io",0,"m","Se avessi saputo che eri malato, @ {venire+} a trovarti."],
+["tu",1,"m","Se ti avessero offerto quel lavoro, cosa @ {fare+}?"],
+["io",0,"m","Se fossi partito prima, @ non {perdere+} il treno."],
+["noi",3,"m","Se ci avessi avvisato, @ ti {aspettare+}."],
+["voi",4,"m","Se foste partiti presto, @ {arrivare+} in tempo."],
+["la mia amica",2,"f","Senza il tuo aiuto, @ non {finire+} la tesi in tempo."],
+["voi",4,"m","Se aveste studiato, @ {prendere+} un voto migliore."],
+["mia madre",2,"f","Se l'avesse saputo, @ {essere+} felicissima."],
+["noi",3,"m","Se avessimo saputo del traffico, @ {prendere+} il treno."],
+["i ragazzi",5,"m","Se non avesse piovuto, @ {giocare+} a calcio nel parco."],
+["Sara",2,"f","Se non avesse perso il passaporto, @ {partire+} con noi."],
+["io",0,"m","Senza la sveglia, stamattina @ {dormire+} fino a mezzogiorno."],
+["noi",3,"m","Ieri sera, senza navigatore, @ non {trovare+} la strada."],
+["io",0,"m","Non sapevo che ti piacesse il jazz, se no @ ti {portare+} al concerto."],
+// --- hypothèse passée, conséquence présente
+["tu",1,"m","Se mi avessi ascoltato, adesso @ non {essere} in questa situazione."],
+["io",0,"m","Se ieri fossi andato a letto presto, oggi @ non {essere} così stanco."],
+["loro",5,"m","Se fossero partiti alle sei, adesso @ {essere} già a Roma."],
+// --- passato : futur vu du passé, information non confirmée
+["Marco",2,"m","@ ha detto che {arrivare+} alle otto, ma non si è ancora visto."],
+["loro",5,"m","Mi hanno promesso che @ {chiamare+^} appena arrivati."],
+["Luca",2,"m","Ero sicuro che @ {capire+} subito, e invece no."],
+["tu",1,"m","Pensavo che @ {tornare+} prima di mezzanotte."],
+["voi",4,"m","Ci avevate promesso che @ {portare+} il dolce!"],
+["Paolo",2,"m","@ mi aveva detto che mi {scrivere+} dal Giappone, ma non l'ha mai fatto."],
+["i miei amici",5,"m","@ mi avevano detto che {venire+} alla festa, ma non li ho visti."],
+["la nonna",2,"f","@ ci aveva promesso che {cucinare+} le lasagne per tutti."],
+["",2,"f","Lo sapevo che questa storia {=sarebbe finita|finire|pass} male!"],
+["il ladro",2,"m","Secondo la polizia, @ {entrare+~} dalla finestra del bagno."]
+];
+
+var IMPER = [
+// --- tu
+["",1,"m","{ascoltare} bene: la lezione comincia alle nove in punto."],
+["",1,"m","{aprire} la finestra, per favore: fa caldissimo!"],
+["",1,"m","{aspettare} un attimo, arrivo subito!"],
+["",1,"m","Se hai bisogno, {chiamare} pure a qualsiasi ora."],
+["",1,"m","{mangiare} la verdura, fa bene!"],
+["",1,"m","{prendere} l'ombrello: sta per piovere."],
+["",1,"m","{scrivere} il tuo nome in alto a destra."],
+["",1,"m","{leggere} attentamente le istruzioni prima di cominciare."],
+["",1,"m","{bere} molta acqua quando fa caldo."],
+["",1,"m","{finire} i compiti, poi puoi uscire."],
+["",1,"m","{pulire} la tua camera prima che arrivino i nonni!"],
+["",1,"m","Sei stanco? {dormire} un po' sul divano."],
+["",1,"m","{venire} qui, ti devo dire una cosa."],
+["",1,"m","{andare} a letto, è tardissimo!"],
+["",1,"m","{fare} attenzione, la strada è ghiacciata!"],
+["",1,"m","{dire} la verità: chi ha rotto il vaso?"],
+["",1,"m","{essere} gentile con tua sorella!"],
+["",1,"m","{avere} pazienza, arriviamo fra poco."],
+["",1,"m","{stare} tranquillo, andrà tutto bene."],
+["",1,"m","{dare} un bacio alla nonna prima di partire!"],
+["",1,"m","{uscire} un po', è una bella giornata!"],
+["",1,"m","{tornare} presto stasera, mi raccomando!"],
+["",1,"m","{studiare} un'ora al giorno e vedrai i risultati."],
+["",1,"m","{cercare} le chiavi nella borsa, forse sono lì."],
+["",1,"m","{pensare} prima di parlare!"],
+["",1,"m","{portare} il dolce, se vuoi: noi pensiamo al resto."],
+["",1,"m","{camminare} più piano, non riesco a seguirti!"],
+["",1,"m","{rispondere} tu al telefono, per favore: io ho le mani bagnate!"],
+["",1,"m","{guardare} che bel tramonto!"],
+["",1,"m","{aiutare} tuo fratello con i compiti di matematica."],
+["",1,"m","{giocare} in giardino, così non svegli il bambino."],
+["",1,"m","{salire} in macchina, ti accompagno io."],
+["",1,"m","{entrare} pure, la porta è aperta!"],
+["",1,"m","{restare} a cena da noi stasera!"],
+["",1,"m","{rimanere} ancora un po', è presto!"],
+["",1,"m","{tenere} il resto, è per te."],
+["",1,"m","{cucinare} tu stasera, io sono stanchissima."],
+["",1,"m","{decidere} tu dove andiamo in vacanza quest'anno."],
+["",1,"m","{chiedere} al vigile: lui sa sicuramente dov'è il museo."],
+["",1,"m","{credere} in te stesso!"],
+["",1,"m","{sentire} questa canzone, è bellissima!"],
+["",1,"m","{imparare} questa poesia a memoria per domani."],
+["",1,"m","{partire} presto domani mattina, così eviti il traffico."],
+// --- tu négatif : non + infinito
+["",1,"m","Non {mangiare-} troppi dolci prima di cena!"],
+["",1,"m","Non {parlare-} con la bocca piena!"],
+["",1,"m","Non {aprire-} la porta agli sconosciuti."],
+["",1,"m","Non {perdere-} tempo, il treno parte fra cinque minuti!"],
+["",1,"m","Non {bere-} troppo caffè, se no stanotte non dormi."],
+["",1,"m","Non {dire-} niente a nessuno, è un segreto!"],
+["",1,"m","Non {essere-} triste, ci vediamo presto!"],
+["",1,"m","Non {avere-} paura, il cane è buonissimo."],
+["",1,"m","Non {fare-} rumore, il bambino dorme."],
+["",1,"m","Non {andare-} via, resta ancora un po'!"],
+["",1,"m","Non {uscire-} senza giacca, fa freddo!"],
+["",1,"m","Non {prendere-} quella strada, c'è troppo traffico."],
+["",1,"m","Non {credere-} a tutto quello che leggi su internet."],
+["",1,"m","Non {tornare-} troppo tardi stasera!"],
+["",1,"m","Non {guardare-} il telefono mentre guidi!"],
+["",1,"m","Non {stare-} sveglio fino a tardi, domani hai scuola."],
+["",1,"m","Non {=preoccuparti/ti preoccupare|preoccuparsi, tu|negp}, ci penso io."],
+["",1,"m","Non {=arrabbiarti/ti arrabbiare|arrabbiarsi, tu|negp}, stavo scherzando!"],
+// --- tu + pronom attaché
+["",1,"m","Non ti sento bene: {=dimmi|dire a me, tu|pron} di nuovo il tuo numero."],
+["",1,"m","Non trovo il telefono: {=chiamami|chiamare me, tu|pron}, così lo sento squillare!"],
+["",1,"m","{=fammi|fare a me, tu|pron} vedere le foto delle vacanze!"],
+["",1,"m","{=alzati|alzarsi, tu|pron}, sono già le otto!"],
+["",1,"m","{=dammi|dare a me, tu|pron} il sale, per favore."],
+["",1,"m","{=scrivimi|scrivere a me, tu|pron} quando arrivi a Roma!"],
+["",1,"m","{=aspettami|aspettare me, tu|pron}, vengo anch'io!"],
+["",1,"m","{=lavati|lavarsi, tu|pron} le mani prima di mangiare!"],
+["",1,"m","{=vestiti|vestirsi, tu|pron}, usciamo fra dieci minuti!"],
+["",1,"m","{=divertiti|divertirsi, tu|pron} alla festa!"],
+["",1,"m","{=sbrigati|sbrigarsi, tu|pron}, perdiamo il treno!"],
+["",1,"m","{=riposati|riposarsi, tu|pron} un po', hai lavorato tutto il giorno."],
+["",1,"m","{=ricordati|ricordarsi, tu|pron} di comprare il pane!"],
+["",1,"m","{=mettiti|mettersi, tu|pron} il cappotto, fuori si gela."],
+// --- Lei
+["",2,"m","Signora, {aspettare} qui: il dottore arriva subito."],
+["",2,"m","Scusi, per la stazione? {prendere} la seconda strada a destra."],
+["",2,"m","{andare} sempre dritto fino al semaforo."],
+["",2,"m","Dottore, {venire} subito, mia madre sta male!"],
+["",2,"m","{fare} pure con calma, non c'è nessuna fretta."],
+["",2,"m","Buongiorno, mi {dire}: cosa desidera?"],
+["",2,"m","Prego, si {=accomodi|accomodarsi, Lei|lei}: il direttore La riceve subito."],
+["",2,"m","{scrivere} qui il Suo indirizzo, per favore."],
+["",2,"m","{leggere} bene il contratto prima di firmare."],
+["",2,"m","{chiamare} questo numero in caso di problemi."],
+["",2,"m","Signora, {essere} paziente: il treno arriva fra dieci minuti."],
+["",2,"m","{avere} pazienza ancora un momento, per favore."],
+["",2,"m","{stare} tranquillo, signor Bianchi: è solo un controllo."],
+["",2,"m","{prendere} queste pillole due volte al giorno, dopo i pasti."],
+["",2,"m","Non {mangiare} niente prima dell'esame del sangue."],
+["",2,"m","Prego, {entrare}: La stavamo aspettando!"],
+["",2,"m","Per favore, {uscire} dalla porta principale."],
+["",2,"m","{salire} al secondo piano: l'ufficio è a sinistra."],
+["",2,"m","{tenere} lo scontrino, nel caso voglia cambiare il regalo."],
+["",2,"m","{=scusi|scusare, Lei}, sa dov'è la fermata dell'autobus?"],
+["",2,"m","{parlare} più lentamente, per favore: non capisco bene."],
+["",2,"m","{dare} un'occhiata a questo documento, per cortesia."],
+["",2,"m","Se ha bisogno, {chiedere} pure all'ufficio informazioni."],
+["",2,"m","Non si {=preoccupi|preoccuparsi, Lei|lei}, signora: ci pensiamo noi."],
+["",2,"m","{sentire}, signora, posso farLe una domanda?"],
+["",2,"m","{finire} pure il Suo caffè, non c'è fretta."],
+["",2,"m","{pulire} bene la ferita e poi {mettere} un cerotto."],
+["",2,"m","{aprire} la bocca e {dire} «aaa»."],
+["",2,"m","Si {=sieda/segga|sedersi, Lei|lei}, prego."],
+["",2,"m","Mi {=scusi|scusare, Lei|lei} per il ritardo, c'era molto traffico."],
+// --- noi
+["",3,"m","Che bella giornata: {andare} al mare!"],
+["",3,"m","Dai, {fare} una pausa, siamo stanchi."],
+["",3,"m","{prendere} un taxi, è troppo tardi per l'autobus."],
+["",3,"m","{aspettare} ancora cinque minuti, poi partiamo."],
+["",3,"m","{mangiare} qualcosa prima del film!"],
+["",3,"m","Non {perdere} altro tempo: il negozio chiude alle sette!"],
+["",3,"m","{chiamare} Giulia: forse vuole venire anche lei."],
+["",3,"m","{essere} sinceri: il film era noioso."],
+["",3,"m","{cercare} un ristorante qui vicino, ho una fame da lupi."],
+["",3,"m","{=sediamoci|sedersi, noi|pron} qui, c'è un bel sole."],
+["",3,"m","Ragazzi, {cantare} tutti insieme «Tanti auguri»!"],
+["",3,"m","{uscire} stasera, c'è un concerto in piazza!"],
+["",3,"m","{restare} a casa, piove a dirotto."],
+["",3,"m","{dire} la verità alla mamma, è meglio."],
+["",3,"m","{comprare} un regalo per Luca: domani è il suo compleanno."],
+["",3,"m","{=andiamocene|andarsene, noi|pron}, questa festa è noiosissima!"],
+["",3,"m","Per festeggiare, {bere} un bicchiere di prosecco!"],
+["",3,"m","{partire} domani mattina presto, così arriviamo per pranzo."],
+["",3,"m","Non {pensare} più a questo problema, stasera."],
+// --- voi
+["",4,"m","Ragazzi, {ascoltare} bene: domani c'è il compito in classe."],
+["",4,"m","Bambini, {finire} i compiti prima di giocare!"],
+["",4,"m","{venire} a trovarci quando volete!"],
+["",4,"m","{essere} puntuali, mi raccomando!"],
+["",4,"m","{avere} pazienza, ragazzi: lo spettacolo comincia fra poco."],
+["",4,"m","{fare} silenzio, per favore!"],
+["",4,"m","{dire} ai vostri genitori che domani non c'è scuola."],
+["",4,"m","{andare} a giocare in giardino, così la mamma riposa."],
+["",4,"m","{mettere} la pasta nell'acqua bollente e {=cuocete|cuocere, voi} per dieci minuti."],
+["",4,"m","Non {parlare} durante l'esame!"],
+["",4,"m","{stare} attenti alle macchine quando attraversate!"],
+["",4,"m","{leggere} il capitolo tre per lunedì."],
+["",4,"m","{scrivere} una mail al professore per chiedere informazioni."],
+["",4,"m","{prendere} l'autobus numero 5: si ferma davanti al museo."],
+["",4,"m","{sapere} che domani la biblioteca è chiusa."],
+["",4,"m","{dormire} bene stanotte: domani sarà una giornata lunga."],
+["",4,"m","{=sbrigatevi|sbrigarsi, voi|pron}, il film comincia fra cinque minuti!"],
+["",4,"m","Non {=preoccupatevi/vi preoccupate|preoccuparsi, voi|negp}, arriviamo fra poco."],
+["",4,"m","{tornare} prima di mezzanotte!"],
+["",4,"m","{rispondere} a tutte le domande del questionario."],
+["",4,"m","{guardare} questa foto: eravamo giovanissimi!"],
+["",4,"m","{bere} qualcosa di caldo, siete tutti bagnati!"],
+["",4,"m","{dare} da mangiare al gatto mentre siamo via."],
+["",4,"m","{=scusate|scusare, voi} il ritardo, c'era traffico."],
+["",4,"m","{aiutare} la nonna a portare la spesa!"],
+["",4,"m","{chiedere} pure, se non capite qualcosa."],
+["",4,"m","{salire} sul treno, sta per partire!"],
+["",4,"m","{entrare}, ragazzi, la cena è pronta!"]
+];
+
 var IT_ORDER=["pres","prossimo","imperf","remoto","fut","cong","congimp"];
-var TOPICS=IT_ORDER.concat(["pron"]);   // sujets du menu : les 7 temps, puis la grammaire
-var IT_LABEL={pron:"Pronomi combinati",pres:"Presente",prossimo:"Passato prossimo",imperf:"Imperfetto",remoto:"Passato remoto",fut:"Futuro",cong:"Congiuntivo",congimp:"Cong. imperfetto"};
-var IT_NOTE={pron:"Pronomi combinati: indiretto + diretto (me lo, te la, glielo, ce ne…).",pres:"Presente: azione abituale o in corso.",prossimo:"Passato prossimo: ausiliare (avere/essere) + participio. Con essere, accordo col soggetto.",imperf:"Imperfetto: descrizione o abitudine nel passato.",remoto:"Passato remoto: azione passata e conclusa (racconto).",fut:"Futuro semplice: azione futura.",cong:"Congiuntivo presente: dopo un'opinione, un desiderio o un dubbio (credo che, voglio che, bisogna che…) e dopo benché, purché, prima che…",congimp:"Congiuntivo imperfetto: dopo un verbo al passato (volevo che, bisognava che…) o dopo se per un'ipotesi (se avessi tempo…)."};
+var MENU_TENSES=["pres","prossimo","imperf","remoto","fut","cond","cong","congimp","imper"];   // groupe « Temps » du menu
+var TOPICS=MENU_TENSES.concat(["pron"]);
+var IT_LABEL={cond:"Condizionale",imper:"Imperativo",pron:"Pronomi combinati",pres:"Presente",prossimo:"Passato prossimo",imperf:"Imperfetto",remoto:"Passato remoto",fut:"Futuro",cong:"Congiuntivo",congimp:"Cong. imperfetto"};
+var IT_NOTE={cond:"Condizionale: desiderio, richiesta gentile, consiglio (vorrei, potresti, dovresti…) o conseguenza di un'ipotesi (se potessi, verrei). Al passato: avrei / sarei + participio (avrei voluto…).",imper:"Imperativo: ordini, consigli, istruzioni. Con tu, la forma negativa è non + infinito (non parlare).",pron:"Pronomi combinati: indiretto + diretto (me lo, te la, glielo, ce ne…).",pres:"Presente: azione abituale o in corso.",prossimo:"Passato prossimo: ausiliare (avere/essere) + participio. Con essere, accordo col soggetto.",imperf:"Imperfetto: descrizione o abitudine nel passato.",remoto:"Passato remoto: azione passata e conclusa (racconto).",fut:"Futuro semplice: azione futura.",cong:"Congiuntivo presente: dopo un'opinione, un desiderio o un dubbio (credo che, voglio che, bisogna che…) e dopo benché, purché, prima che…",congimp:"Congiuntivo imperfetto: dopo un verbo al passato (volevo che, bisognava che…) o dopo se per un'ipotesi (se avessi tempo…)."};
 var VERB_BY_INF={}; IT_VERBS.forEach(function(v){ VERB_BY_INF[v.inf]=v; });
 function rand(a){ return Math.floor(Math.random()*a.length); }
 function escx(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
@@ -2576,8 +2875,65 @@ function buildPron(idx){
   it.cell=c[3].split(" "); it.rule=c[4];
   return it;
 }
+/* ---------- Condizionale et imperativo : phrases écrites à la main, formes tirées des tables ----------
+   {verbe} = condizionale presente ou imperativo de la personne · {verbe+} = condizionale passato
+   {verbe+e} = verbe modal au passato devant un verbe avec essere (avrei dovuto / sarei dovuto)
+   {verbe-} = imperativo négatif de tu (non + infinito) · {=réponse/autre|indication|règle} = forme écrite à la main */
+var IMP_PERS=["","tu","Lei","noi","voi",""];
+var IMP_TU={andare:["va'","vai"],fare:["fa'","fai"],dare:["da'","dai"],stare:["sta'","stai"],dire:["di'"],essere:["sii"],avere:["abbi"],sapere:["sappi"]};
+var IMP_VOI={essere:"siate",avere:"abbiate",sapere:"sappiate"};
+var COND_AUX={avere:["avrei","avresti","avrebbe","avremmo","avreste","avrebbero"],essere:["sarei","saresti","sarebbe","saremmo","sareste","sarebbero"]};
+var PP_AUX=/^(ho|hai|ha|abbiamo|avete|hanno|sono|sei|è|siamo|siete) /;
+function imperForms(v,i){
+  if(i===1) return IMP_TU[v.inf]||[conjOf(v.inf)==="are"?v.pres[2]:v.pres[1]];
+  if(i===2) return v.cong[2].split("/");
+  if(i===3) return v.pres[3].split("/");
+  return [IMP_VOI[v.inf]||v.pres[4]];
+}
+function condPast(v,who,i,g,both){
+  var pf=ppForms(v,who,i,g), sw=function(t){ var m=PP_AUX.exec(t); return COND_AUX[/^(ho|hai|ha|abbiamo|avete|hanno)$/.test(m[1])?"avere":"essere"][i]+t.slice(m[0].length-1); };
+  var out={ shown:sw(pf.shown), accepts:pf.accepts.map(sw).filter(function(x,k,a){ return a.indexOf(x)===k; }) };
+  if(both){   // sarei dovuto/a, saremmo dovuti/e : le participe s'accorde avec le sujet
+    var part=pf.shown.split(" ").pop().slice(0,-1), known=(i===2||i===5)&&who!=="loro", ends=i>2?(known?[g==="f"?"e":"i"]:["i","e"]):(known?[g==="f"?"a":"o"]:["o","a"]);
+    ends.forEach(function(e){ out.accepts.push(COND_AUX.essere[i]+" "+part+e); });
+  }
+  return out;
+}
+function moodBlank(gp,spec,who,i,g){
+  if(spec.charAt(0)==="="){
+    var p=spec.slice(1).split("|"), acc=p[0].split("/");
+    return { inf:p[1].split(",")[0].trim(), hint:p[1], person:i, answer:acc[0], accepts:acc, cross:null, crossGp:null, lit:true, kind:p[2]||"" };
+  }
+  // ~ : le présent (ou le passato prossimo) est juste aussi ici · ^ : le futur aussi (futur vu du passé, à l'oral)
+  var m=/^([a-z]+)(\+e|\+|-)?([~^])?$/.exec(spec), v=VERB_BY_INF[m[1]], mark=m[2]||"", alt=m[3]||"", f, bl;
+  if(gp==="imper"){
+    f=mark==="-"?[v.inf]:imperForms(v,i);
+    return { inf:v.inf, hint:v.inf+", "+IMP_PERS[mark==="-"?1:i], person:i, answer:f[0], accepts:f, cross:null, crossGp:null, kind:mark==="-"?"neg":"aff" };
+  }
+  if(mark){ f=condPast(v,who,i,g,mark==="+e"); bl={ inf:v.inf, person:i, answer:f.shown, accepts:f.accepts, cross:null, crossGp:null, kind:"pass" }; }
+  else {
+    f=v.fut[i].split("/").map(function(x){ return x.replace(/(ò|ai|à|emo|ete|anno)$/,function(e){ return {"ò":"ei","ai":"esti","à":"ebbe","emo":"emmo","ete":"este","anno":"ebbero"}[e]; }); });
+    bl={ inf:v.inf, person:i, answer:f[0], accepts:f, cross:null, crossGp:null, kind:"pres" };
+  }
+  if(alt==="~"){ if(mark){ bl.cross=ppForms(v,who,i,g).accepts; bl.crossGp="prossimo"; } else { bl.cross=v.pres[i].split("/"); bl.crossGp="pres"; } }
+  if(alt==="^"){ bl.cross=v.fut[i].split("/"); bl.crossGp="fut"; }
+  return bl;
+}
+function buildMood(gp,idx){
+  var c=(gp==="cond"?COND:IMPER)[idx]; if(!c) return null;
+  var specs=[], tpl=c[3].replace(/\{([^}]+)\}/g,function(_,x){ specs.push(x); return "{"+(specs.length-1)+"}"; });
+  var it=makeItem("x|"+gp+"|"+idx+"|a",gp,tpl,c[0],c[1],c[2],[]);
+  it.blanks=specs.map(function(x){ return moodBlank(gp,x,c[0],c[1],c[2]); });
+  it.blanks.forEach(function(bl,k){   // trou en début de phrase : la réponse affichée prend la majuscule
+    var before=tpl.slice(0,tpl.indexOf("{"+k+"}"));
+    if(it.drop) before=before.replace(/@\s*$/,"");      // (io) ____ : le sujet entre parenthèses ne compte pas
+    if(/(^|[.!?]\s+)$/.test(before)) bl.answer=capFirst(bl.answer);
+  });
+  return it;
+}
 function buildItem(kind,gp,idx,code){
   if(kind==="p") return gp==="pron"?buildPron(idx):null;
+  if(kind==="x") return (gp==="cond"||gp==="imper")?buildMood(gp,idx):null;
   if(IT_ORDER.indexOf(gp)<0) return null;
   var c;
   if(kind==="f"){
@@ -2608,6 +2964,8 @@ IT_ORDER.forEach(function(gp){
    le plus souvent placés ailleurs qu'au début (sinon toutes les phrases commencent de la même façon). */
 function genItem(gp){
   if(gp==="pron") return buildPron(rand(PRON));
+  if(gp==="cond") return buildMood(gp,rand(COND));
+  if(gp==="imper") return buildMood(gp,rand(IMPER));
   var r=Math.random(); if(r<0.6) return buildItem("f",gp,rand(FRASI[gp]));
   var kind=(r<0.72&&POOL[gp].m.length)?"m":"s", ids=POOL[gp][kind], idx=ids[rand(ids)], c=(kind==="m"?MULTICORES:CORES)[idx], first=[], other=[];
   ctxCodes(c,gp).split("").forEach(function(x){ variants(gp,x,c[0],kind).forEach(function(v){
@@ -2618,7 +2976,7 @@ function genItem(gp){
 }
 /* Accepte aussi les identifiants des versions précédentes : on garde la phrase et le temps. */
 function rebuildById(id){
-  var p=String(id).split("|"); if("smfp".indexOf(p[0])<0||p[0].length!==1) return null;
+  var p=String(id).split("|"); if("smfpx".indexOf(p[0])<0||p[0].length!==1) return null;
   var it=buildItem(p[0],p[1],+p[2],p[3]||"");
   if(it) it.id=id;
   return it;
@@ -2632,7 +2990,9 @@ var ENDS={
   fut:{are:["erò","erai","erà","eremo","erete","eranno"],ere:["erò","erai","erà","eremo","erete","eranno"],ire:["irò","irai","irà","iremo","irete","iranno"]},
   remoto:{are:["ai","asti","ò","ammo","aste","arono"],ere:["ei","esti","é","emmo","este","erono"],ire:["ii","isti","ì","immo","iste","irono"]},
   cong:{are:["i","i","i","iamo","iate","ino"],ere:["a","a","a","iamo","iate","ano"],ire:["a","a","a","iamo","iate","ano"]},
-  congimp:{are:["assi","assi","asse","assimo","aste","assero"],ere:["essi","essi","esse","essimo","este","essero"],ire:["issi","issi","isse","issimo","iste","issero"]}
+  congimp:{are:["assi","assi","asse","assimo","aste","assero"],ere:["essi","essi","esse","essimo","este","essero"],ire:["issi","issi","isse","issimo","iste","issero"]},
+  cond:{are:["erei","eresti","erebbe","eremmo","ereste","erebbero"],ere:["erei","eresti","erebbe","eremmo","ereste","erebbero"],ire:["irei","iresti","irebbe","iremmo","ireste","irebbero"]},
+  imper:{are:["","a","i","iamo","ate",""],ere:["","i","a","iamo","ete",""],ire:["","i","a","iamo","ite",""]}
 };
 function conjOf(inf){ return inf.slice(-3); }
 function regularForm(inf,gp,i){
@@ -2641,7 +3001,7 @@ function regularForm(inf,gp,i){
     if(/[cg]$/.test(s)) s+="h";
     else if(/[cg]i$/.test(s)||(/i$/.test(s)&&/^i/.test(e))) s=s.slice(0,-1);
   }
-  if(c==="ire"&&ISC[inf]&&(gp==="pres"||gp==="cong")&&i!==3&&i!==4) s+="isc";
+  if(c==="ire"&&ISC[inf]&&(gp==="pres"||gp==="cong"||gp==="imper")&&i!==3&&i!==4) s+="isc";
   return s+e;
 }
 function isRegular(bl,gp){
@@ -2687,8 +3047,65 @@ function rappelPron(item){
   var rules=[item.rule==="base"?"base":item.rule]; if(row==="glie") rules.push("glie"); else if(rules[0]!=="base"&&rules[0]!=="rif") rules.push("base");
   return h+rules.map(function(k,i){ return "<p"+(i===0?" class='rap-key'":"")+">"+PRON_RULES[k]+"</p>"; }).join("");
 }
+function verbCols(item,gp,keep){
+  var use={are:[],ere:[],ire:[]}, irr=[];
+  item.blanks.forEach(function(bl){
+    if(!keep(bl)) return;
+    if(!bl.lit&&bl.answer===regularForm(bl.inf,gp,bl.person)){ var l=use[conjOf(bl.inf)]; if(l.indexOf(bl.inf)<0) l.push(bl.inf); }
+    else if(!bl.lit&&irr.indexOf(bl.inf)<0) irr.push(bl.inf);
+  });
+  return { use:use, irr:irr };
+}
+function colHead(use){
+  return "<thead><tr><td></td>"+["are","ere","ire"].map(function(c){ return "<th scope='col'"+(use[c].length?" class='on'":"")+">-"+c+(use[c].length?"<span>"+use[c].join(", ")+"</span>":"")+"</th>"; }).join("")+"</tr></thead>";
+}
+function irrNote(irr){ return irr.length?"<p class='rap-warn'><b>"+irr.join(", ")+"</b>: "+(irr.length>1?"forme irregolari qui, non seguono":"forma irregolare qui, non segue")+" la tabella.</p>":""; }
+var IMP_RULES={
+  neg:"<b>Negativo con tu:</b> non + infinito (non parlare, non andare). Con Lei, noi, voi: non + imperativo (non vada, non andiamo, non andate).",
+  pron:"<b>Pronomi con tu, noi, voi:</b> si attaccano al verbo (dimmi, alzati, sediamoci, scrivetemi). Con va', fa', da', sta', di' la consonante raddoppia: dimmi, fammi, dammi.",
+  lei:"<b>Pronomi con Lei:</b> vanno prima del verbo (si accomodi, mi dica, si sieda).",
+  negp:"<b>Negativo con pronome:</b> non preoccuparti oppure non ti preoccupare (tu); non preoccupatevi (voi); non si preoccupi (Lei)."
+};
+function rappelImper(item){
+  var cv=verbCols(item,"imper",function(){ return true; }), use=cv.use, rows=[1,2,3,4], mine={};
+  item.blanks.forEach(function(bl){ mine[bl.kind==="neg"?1:bl.person]=1; });
+  var h="<table class='rap-table pron'>"+colHead(use)+"<tbody>";
+  rows.forEach(function(i,k){
+    var on=!!mine[i];
+    h+="<tr class='"+(on?"row-on":"")+(k===3?" last":"")+"'><th scope='row'>"+IMP_PERS[i]+"</th>"+["are","ere","ire"].map(function(c){
+      var e="-"+ENDS.imper[c][i]; if(c==="ire"&&i<3) e+="<small>-isc"+ENDS.imper[c][i]+"</small>";
+      return "<td"+(use[c].length?" class='on"+(on?" hit":"")+"'":"")+">"+e+"</td>"; }).join("")+"</tr>";
+  });
+  h+="</tbody></table>";
+  var rules=[];
+  item.blanks.forEach(function(bl){ var k=bl.kind==="neg"?"neg":(bl.kind==="aff"?"":bl.kind); if(k&&rules.indexOf(k)<0) rules.push(k); });
+  h+=rules.map(function(k,n){ return "<p"+(n===0?" class='rap-key'":"")+">"+IMP_RULES[k]+"</p>"; }).join("");
+  h+=irrNote(cv.irr);
+  if(rules.indexOf("neg")<0) h+="<p><b>Negativo:</b> non + infinito con tu (non parlare).</p>";
+  return h+"<p><b>Lei</b> = congiuntivo (parli, prenda). <b>Irregolari:</b> andare (va'/vai), fare (fa'/fai), dare (da'/dai), stare (sta'/stai), dire (di'), essere (sii, sia, siate), avere (abbi, abbia, abbiate), sapere (sappi)…</p>";
+}
+function rappelCond(item){
+  var h="", pres=item.blanks.some(function(bl){ return bl.kind!=="pass"; }), pass=item.blanks.some(function(bl){ return bl.kind==="pass"; });
+  if(pres){
+    var cv=verbCols(item,"cond",function(bl){ return bl.kind!=="pass"; }), use=cv.use;
+    h+="<table class='rap-table'>"+colHead(use)+"<tbody>";
+    PERS.forEach(function(p,k){ h+="<tr"+(k===5?" class='last'":"")+"><th scope='row'>"+p+"</th>"+["are","ere","ire"].map(function(c){ return "<td"+(use[c].length?" class='on'":"")+">-"+ENDS.cond[c][k]+"</td>"; }).join("")+"</tr>"; });
+    h+="</tbody></table>"+irrNote(cv.irr);
+    h+="<p><b>Stessa radice del futuro:</b> andrò → andrei, sarò → sarei, vorrò → vorrei, verrò → verrei, berrò → berrei, farò → farei…</p>";
+  }
+  if(pass){
+    h+="<table class='rap-table aux'><thead><tr><td></td><th scope='col'>avere</th><th scope='col'>essere</th></tr></thead><tbody>";
+    PERS.forEach(function(p,k){ h+="<tr><th scope='row'>"+p+"</th><td>"+COND_AUX.avere[k]+"</td><td>"+COND_AUX.essere[k]+"</td></tr>"; });
+    h+="</tbody></table>";
+    h+="<p class='rap-key'><b>Condizionale passato:</b> avere o essere al condizionale + participio (avrei mangiato, sarei partita). Stesso ausiliare del passato prossimo; con essere, il participio concorda.</p>";
+    h+="<p><b>Avrei voluto, avrei dovuto, avrei potuto + infinito:</b> qualcosa che non è successo (rimpianto, rimprovero). Anche il futuro visto dal passato: ha detto che sarebbe venuto.</p>";
+  }
+  return h;
+}
 function rappelBody(item){
   if(item.gp==="pron") return rappelPron(item);
+  if(item.gp==="imper") return rappelImper(item);
+  if(item.gp==="cond") return rappelCond(item);
   var gp=item.gp, cols=["are","ere","ire"], use={are:[],ere:[],ire:[]}, irr=[], isc=[];
   item.blanks.forEach(function(bl){
     if(isRegular(bl,gp)){ var l=use[conjOf(bl.inf)]; if(l.indexOf(bl.inf)<0) l.push(bl.inf); if(ISC[bl.inf]&&(gp==="pres"||gp==="cong")) isc.push(bl.inf); }
@@ -2800,7 +3217,7 @@ function sentenceHtml(blankHtml){
   return putSubject(escx(cur.tpl),function(w){ return "<span class='nw"+(cur.drop?" subj'>("+w+")":"'>"+escx(w))+"</span>"; })
     .replace(/\[([^\]]*)\]/g,"<u>$1</u>")
     .replace(/\{(\d+)\}/g,function(_,k){
-      var inf=cur.blanks[+k].inf?" <span class='inf'>("+escx(cur.blanks[+k].inf)+")</span>":"";
+      var bl=cur.blanks[+k], hint=bl.hint!=null?bl.hint:bl.inf, inf=hint?" <span class='inf'>("+escx(hint)+")</span>":"";
       return answered?blankHtml(+k)+inf:"<span class='nw'>"+blankHtml(+k)+inf+"</span>"; });
 }
 function setCard(cls){ var c=$("card"); c.classList.remove("good","bad","near"); if(cls) c.classList.add(cls); }
@@ -2860,7 +3277,7 @@ function finish(values,keep){
 }
 /* Haut-parleur : lit la phrase juste, sans le sujet entre parenthèses ni les infinitifs. */
 function spokenSentence(forms){
-  return capFirst(putSubject(cur.tpl,function(w){ return cur.drop?"":w; }).replace(/[\[\]]/g,"").replace(/\{(\d+)\}/g,function(_,k){ return forms[+k]; }).replace(/\s+/g," ").trim());
+  return capFirst(putSubject(cur.tpl,function(w){ return cur.drop?"":w; }).replace(/[\[\]]/g,"").replace(/\{(\d+)\}/g,function(_,k){ return forms[+k]; }).replace(/\s+/g," ").trim().replace(/([.!?]\s+)([a-zàèéìòù])/g,function(_,p,c){ return p+c.toUpperCase(); }));
 }
 function addSpeaker(forms){
   if(!("speechSynthesis" in window)) return;
@@ -2906,7 +3323,7 @@ function syncMenu(){
 }
 function buildMenu(){
   var box=function(c){ return "<label class='topic'><input type='checkbox' data-gp='"+c+"' /><span class='tname'>"+IT_LABEL[c]+"</span><span class='mast' data-m='"+c+"'></span></label>"; };
-  $("topic-list").innerHTML=IT_ORDER.map(box).join("");
+  $("topic-list").innerHTML=MENU_TENSES.map(box).join("");
   $("topic-gram").innerHTML=box("pron");
   menuBoxes().forEach(function(b){ b.addEventListener("change",syncMenu); });
   $("topic-all").addEventListener("change",function(){ var on=this.checked; menuBoxes().forEach(function(b){ b.checked=on; }); syncMenu(); });

@@ -278,6 +278,14 @@
   @media (max-height:660px) { #exroot .topic { padding:6px 0; } }
   #exroot .topic.all { font-weight:700; border-bottom:1px solid #e3e8ec; }
   #exroot .topic input { width:21px; height:21px; flex-shrink:0; accent-color:var(--primary); }
+  #exroot .topic .tname { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #exroot .mast { display:flex; align-items:center; gap:7px; flex-shrink:0; }
+  #exroot .mbar { width:56px; height:7px; border-radius:4px; background:#e6eaee; overflow:hidden; }
+  #exroot .mbar i { display:block; height:100%; border-radius:4px; }
+  #exroot .mpct { width:38px; text-align:right; font-size:12.5px; font-weight:600; color:#5c6875; font-variant-numeric:tabular-nums; }
+  #exroot .mast.few .mbar i { opacity:.45; }
+  #exroot .mast.few .mpct { font-weight:500; color:#8a95a1; }
+  @media (max-width:370px) { #exroot .topic { gap:10px; } #exroot .mast { gap:5px; } #exroot .mbar { width:34px; } #exroot .mpct { width:37px; font-size:12px; } }
   #exroot .topic-group { margin:10px 0 2px; font-size:13px; color:#6b7786; }
   #exroot .topic.rev { margin-top:8px; padding-top:13px; border-top:1px solid #e3e8ec; font-weight:600; }
   #exroot .topic.rev.off { color:#7c8794; font-weight:500; cursor:default; }
@@ -287,7 +295,7 @@
   #exroot .ex-card { position:relative; background:#fff; border:2.5px solid #d9dfe6; border-radius:16px; padding:13px 16px 14px; box-shadow:0 12px 34px rgba(0,0,0,.16); transition:border-color .2s, box-shadow .2s, background-color .2s; }
   #exroot .ex-card.good { border-color:var(--success); background:#eef9f2; box-shadow:inset 0 0 24px 5px rgba(0,122,58,.62); }
   #exroot .ex-card.near { border-color:#E08A1E; background:#fff6ea; box-shadow:inset 0 0 24px 5px rgba(205,115,10,.62); }
-  #exroot .ex-card.bad { border-color:var(--danger); background:#fef0f1; box-shadow:inset 0 0 24px 5px rgba(190,30,42,.58); }
+  #exroot .ex-card.bad { border-color:var(--danger); background:#fff7f7; box-shadow:inset 0 0 24px 5px rgba(190,30,42,.46); }
   #exroot .ex-card.good, #exroot .ex-card.near, #exroot .ex-card.bad { --ok-txt:#00703a; --ko-txt:#b81f2b; --near-txt:#9a5a06; }
   #exroot .ex-card.good .scoreline, #exroot .ex-card.near .scoreline, #exroot .ex-card.bad .scoreline, #exroot .ex-card .note { color:#4d5966 !important; }
   #exroot .ex-card.good .inf, #exroot .ex-card.near .inf, #exroot .ex-card.bad .inf { color:#5c6875; }
@@ -392,7 +400,7 @@ const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 
 const APP_URL = window.location.origin + window.location.pathname;
-const VERSION = "V8.20";
+const VERSION = "V8.21";
 
 // Mode aperçu (test) : ?preview=itfr (italien), ?preview=frit (français), ?preview=pick (écran de choix)
 // En aperçu, AUCUNE sauvegarde n'est faite : les données du compte ne sont jamais modifiées.
@@ -915,6 +923,13 @@ async function loadFromCloud(retry) {
       if (untouched || data.exercises === undefined) { setEx(meta.exercises); pushEx = true; }
       else (meta.exercises.missed || []).forEach(function(id){ if (exProgress.missed.indexOf(id) === -1) { exProgress.missed.push(id); pushEx = true; } });
     }
+    // Barres de maîtrise : pour chaque sujet, on garde l'historique qui compte le plus de réponses
+    // (réponses faites ici pendant qu'un autre appareil écrivait, ou effacées par une version plus ancienne).
+    var mine = normalizeEx(meta.exercises).mastery;
+    Object.keys(mine).forEach(function(gp){
+      var there = exProgress.mastery[gp];
+      if (!there || mine[gp].n > there.n) { exProgress.mastery[gp] = mine[gp]; pushEx = true; }
+    });
     nextId = nextFreeId();
   }
   cloudReady = true; baseUpdated = cloudStamp; pending = []; lastSync = Date.now(); cloudCount = inCloud;
@@ -1882,18 +1897,29 @@ function renderLoadingState() {
 }
 
 // ===== Exercices · intégration =====
-function defaultEx(){ return { missed:[], selMode:"all", selSet:{}, selRev:false, daily:{ date:todayKey(), right:0, wrong:0 } }; }
+function defaultEx(){ return { missed:[], selMode:"all", selSet:{}, selRev:false, mastery:{}, daily:{ date:todayKey(), right:0, wrong:0 } }; }
+// Maîtrise par sujet : h = 20 dernières réponses ("2" juste, "1" accent oublié, "0" faux), n = nombre total de réponses.
+function normMastery(m){
+  var out={}; if(!m||typeof m!=="object") return out;
+  Object.keys(m).forEach(function(gp){ var x=m[gp];
+    if(/^[a-z]{2,12}$/.test(gp)&&x&&typeof x.h==="string"&&/^[012]{1,20}$/.test(x.h)) out[gp]={ h:x.h, n:Math.max(x.h.length, Math.floor(+x.n)||0) }; });
+  return out;
+}
+function masteryAdd(gp,worst){
+  var m=exProgress.mastery[gp]||{h:"",n:0};
+  exProgress.mastery[gp]={ h:(m.h+(worst==="ok"?"2":(worst==="near"?"1":"0"))).slice(-20), n:m.n+1 };
+}
 function normalizeEx(e){
   if(!e||typeof e!=="object") return defaultEx();
   var dy=(e.daily&&e.daily.date===todayKey())?{date:todayKey(),right:+e.daily.right||0,wrong:+e.daily.wrong||0}:{date:todayKey(),right:0,wrong:0};
-  return { missed:Array.isArray(e.missed)?e.missed.slice():[], selMode:(e.selMode==="custom")?"custom":"all", selSet:(e.selSet&&typeof e.selSet==="object")?e.selSet:{}, selRev:e.selRev===true, daily:dy };
+  return { missed:Array.isArray(e.missed)?e.missed.slice():[], selMode:(e.selMode==="custom")?"custom":"all", selSet:(e.selSet&&typeof e.selSet==="object")?e.selSet:{}, selRev:e.selRev===true, mastery:normMastery(e.mastery), daily:dy };
 }
 var exProgress = defaultEx();
 window.exProgress = exProgress;
 function exCloudSave(){ saveEx(); }
 window.exSaveMissed = function(arr){ exProgress.missed = arr; exCloudSave(); };
 window.exSetSel = function(m,s,rev){ exProgress.selMode = m; exProgress.selSet = Object.assign({},s); exProgress.selRev = rev; exCloudSave(); };
-window.exTally = function(worst){ if(!exProgress.daily||exProgress.daily.date!==todayKey()) exProgress.daily={date:todayKey(),right:0,wrong:0}; if(worst==="ko") exProgress.daily.wrong++; else exProgress.daily.right++; exCloudSave(); };
+window.exTally = function(worst,gp){ if(gp) masteryAdd(gp,worst); if(!exProgress.daily||exProgress.daily.date!==todayKey()) exProgress.daily={date:todayKey(),right:0,wrong:0}; if(worst==="ko") exProgress.daily.wrong++; else exProgress.daily.right++; exCloudSave(); };
 
 var EXO_ART = "<svg viewBox='0 0 120 120' aria-hidden='true'>"
   + "<g transform='rotate(-5 56 64)'><rect x='19' y='14' width='72' height='94' rx='10' fill='#fff' stroke='#2b2b2b' stroke-width='2.6'/>"
@@ -2823,7 +2849,7 @@ function finish(values,keep){
   } else if(worst==="near") setFeedback("<b class='f-near'>Presque !</b> Attention à l'accent."+note);
   else setFeedback(note);
   setCard(worst==="ok"?"good":(worst==="near"?"near":"bad"));
-  if(window.exTally) window.exTally(worst);
+  if(window.exTally) window.exTally(worst,cur.gp);
   if(window.buzz) window.buzz(worst!=="ko");
   if(worst==="ok"&&window.playGood) window.playGood();
   if(worst==="ko"){ streak=0; missed.add(cur.id); saveMissed(); }
@@ -2879,7 +2905,7 @@ function syncMenu(){
   $("topic-ok").disabled=(n===0);
 }
 function buildMenu(){
-  var box=function(c){ return "<label class='topic'><input type='checkbox' data-gp='"+c+"' />"+IT_LABEL[c]+"</label>"; };
+  var box=function(c){ return "<label class='topic'><input type='checkbox' data-gp='"+c+"' /><span class='tname'>"+IT_LABEL[c]+"</span><span class='mast' data-m='"+c+"'></span></label>"; };
   $("topic-list").innerHTML=IT_ORDER.map(box).join("");
   $("topic-gram").innerHTML=box("pron");
   menuBoxes().forEach(function(b){ b.addEventListener("change",syncMenu); });
@@ -2893,7 +2919,21 @@ function showMenu(on){
   menuOpen=on; $("topic-menu").hidden=!on; $("topic-veil").hidden=!on; $("topic-btn").setAttribute("aria-expanded",on);
   if(window.navSync) window.navSync();
 }
-function openMenu(){ wantRev=revision; menuBoxes().forEach(function(b){ var c=b.getAttribute("data-gp"); b.checked=(selMode==="all")||!!selSet[c]; }); syncMenu(); showMenu(true); }
+// Barre de maîtrise : les 20 dernières réponses du sujet (juste = 1, accent oublié = ½, faux = 0).
+function mastery(gp){
+  var m=((window.exProgress||{}).mastery||{})[gp], h=(m&&m.h)||"", s=0;
+  for(var i=0;i<h.length;i++) s+=+h[i];
+  return { n:h.length, pct:h.length?Math.round(50*s/h.length):0 };
+}
+function showMastery(){
+  document.querySelectorAll("#exroot .mast").forEach(function(el){
+    var m=mastery(el.getAttribute("data-m")), col=m.pct>=80?"#1f9d55":(m.pct>=50?"#e08a1e":"#d64550");
+    el.className="mast"+(m.n<5?" few":"");
+    el.title=m.n?"Maîtrise : "+m.pct+" % sur tes "+m.n+" dernières réponses":"Pas encore de réponse dans ce sujet";
+    el.innerHTML="<span class='mbar' aria-hidden='true'><i style='width:"+m.pct+"%;background:"+col+"'></i></span><span class='mpct'>"+(m.n?m.pct+"&nbsp;%":"–")+"</span>";
+  });
+}
+function openMenu(){ showMastery(); wantRev=revision; menuBoxes().forEach(function(b){ var c=b.getAttribute("data-gp"); b.checked=(selMode==="all")||!!selSet[c]; }); syncMenu(); showMenu(true); }
 function selKey(){ return (revision?"R:":"")+(selMode==="all"?"all":selArray().join()); }
 function closeMenu(){
   if(!menuOpen) return;
